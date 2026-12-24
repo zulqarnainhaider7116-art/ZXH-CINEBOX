@@ -43,7 +43,10 @@
     *, *::before, *::after { box-sizing: border-box; }
     img, video, iframe { max-width: 100%; }
     main, header, footer, section, #playerPageView, #homeView, #collectionPageView { min-width: 0; }
-    #playerStage, #trailerStage { width: 100%; max-width: 100%; }
+    #playerStage, #trailerStage { width: 100%; max-width: 100%; min-width: 0; }
+    #playerStage iframe, #playerStage video { display:block; width:100%; height:100%; max-width:100%; border:0; }
+    #sourceList { scrollbar-width:none; -ms-overflow-style:none; }
+    #sourceList::-webkit-scrollbar { display:none; }
     @media (max-width: 639px) { body { overflow-x: clip; } .ambient-orb { max-width: 100vw; }
     }
 
@@ -1486,12 +1489,8 @@
             referrerpolicy="strict-origin-when-cross-origin"
             allow="autoplay; encrypted-media; picture-in-picture"
           ></iframe>
-          <div class="absolute bottom-3 left-3 right-3 flex justify-between gap-2 pointer-events-none">
-            <span class="rounded-full bg-black/70 text-white px-3 py-1.5 text-[10px]">Audio language not verified</span>
-            <button id="openExternalPlayer" type="button" class="pointer-events-auto rounded-full bg-white/95 text-ink px-3 py-1.5 text-[10px] font-bold">Open player</button>
-          </div>
         `;
-                return;
+        return;
       }
 
       if (src.type === 'mp4') {
