@@ -46,7 +46,7 @@ export default async function AoneroomPage() {
       ) : (
         <div className={styles.grid}>
           {items.map((item) => (
-            <article className={styles.item} key={item.subjectId}>
+            <Link href={`/aoneroom/${encodeURIComponent(item.detailPath)}`} className={styles.item} key={item.subjectId}>
               <div className={styles.poster}>
                 {item.cover ? (
                   <Image src={item.cover} alt={item.title} fill sizes="(max-width:600px) 42vw, (max-width:1000px) 25vw, 190px" unoptimized />
@@ -61,7 +61,7 @@ export default async function AoneroomPage() {
                 {item.rating > 0 && <span>★ {item.rating.toFixed(1)}</span>}
               </div>
               {item.genre && <p className={styles.genre}>{item.genre}</p>}
-            </article>
+            </Link>
           ))}
         </div>
       )}
