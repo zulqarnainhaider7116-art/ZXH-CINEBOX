@@ -86,7 +86,11 @@ async function getAoneroomGuestToken() {
     cf:{cacheTtl:0}
   });
   saveAoneroomToken(response);
-  if(!response.ok && response.status!==429) throw new Error("Aoneroom bootstrap HTTP "+response.status);
+  if(response.status===429){
+    const wait=response.headers.get("retry-after")||"";
+    throw new Error("Aoneroom bootstrap rate-limited (HTTP 429)"+(wait?"; retry after "+wait+" seconds":""));
+  }
+  if(!response.ok) throw new Error("Aoneroom bootstrap HTTP "+response.status);
   return aoneroomGuestToken;
 }
 
