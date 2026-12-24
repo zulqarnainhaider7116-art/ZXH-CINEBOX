@@ -157,7 +157,7 @@ async function handleAoneroom(request, pathname, search) {
     const episode = Math.max(0, Number(search.get("episode")) || 0);
     if (!/^[a-zA-Z0-9_-]{4,180}$/.test(detailPath)) return json({ error: "Invalid title ID" }, 400);
     try {
-      const data = await aoneroomFetch("/detail?detailPath=" + encodeURIComponent(detailPath));
+      const data = await aoneroomFetch("/detail?detailPath=" + encodeURIComponent(detailPath), true, {protectedRequest:true});
       const subject = data?.subject;
       if (!subject) return json({ error: "Title not found" }, 404);
       const isTv = subject.subjectType !== 1;
