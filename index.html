@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="en" class="scroll-smooth">
 <head>
@@ -35,8 +34,17 @@
     body {
       background-color: #EEF2F7;
       color: #242C3D;
-      overflow-x: hidden;
+      overflow-x: clip;
+      max-width: 100%;
       -webkit-font-smoothing: antialiased;
+    }
+
+    html, body { width: 100%; max-width: 100%; min-width: 0; }
+    *, *::before, *::after { box-sizing: border-box; }
+    img, video, iframe { max-width: 100%; }
+    main, header, footer, section, #playerPageView, #homeView, #collectionPageView { min-width: 0; }
+    #playerStage, #trailerStage { width: 100%; max-width: 100%; }
+    @media (max-width: 639px) { body { overflow-x: clip; } .ambient-orb { max-width: 100vw; }
     }
 
     .ambient-orb {
@@ -370,12 +378,21 @@
             </div>
           </div>
 
-          <!-- Source / Server Selector Card (Official & Verified Only) -->
-          <div class="clay-surface rounded-[28px] p-4 sm:p-5 space-y-4">
+          <section class="clay-surface rounded-[28px] p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between gap-3">
+              <div><h3 class="font-display font-bold text-base sm:text-lg text-ink">Watch Trailer</h3><p class="text-xs text-muted mt-0.5">Official trailers are separate from streaming servers.</p></div>
+              <span class="clay-inset rounded-full px-3 py-1 text-[10px] font-bold text-slateBlue">TRAILERS</span>
+            </div>
+            <div id="trailerStage" class="relative overflow-hidden rounded-[20px] aspect-[16/9] bg-slate-200 flex items-center justify-center"><p class="text-sm text-muted">Loading trailers…</p></div>
+            <div id="trailerList" class="flex gap-2 overflow-x-auto max-w-full pb-1 no-scrollbar"></div>
+          </section>
+
+          <!-- Independent Streaming Server Selector -->
+          <div class="clay-surface rounded-[28px] p-4 sm:p-5 space-y-4 min-w-0">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 class="font-display font-bold text-base sm:text-lg text-ink">Sources &amp; Audio</h3>
-                <p class="text-xs text-muted mt-0.5">Official videos and external embeds. Hindi audio is labelled only when verified.</p>
+                <h3 class="font-display font-bold text-base sm:text-lg text-ink">Streaming Servers</h3>
+                <p class="text-xs text-muted mt-0.5">Choose a server below. Audio language is shown only when verified.</p>
               </div>
               <div class="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar">
                 <button type="button" data-scat="all" class="src-cat-btn clay-pill clay-pill-active rounded-full px-3.5 py-1.5 text-xs font-semibold shrink-0">All Sources</button>
@@ -390,7 +407,7 @@
               <span>No source has verified Hindi audio metadata for this title. External players may offer audio tracks; check their Audio menu.</span>
             </div>
 
-            <div id="sourceList" class="grid sm:grid-cols-2 gap-3"></div>
+            <div id="sourceList" class="flex flex-col gap-2 max-h-[330px] overflow-y-auto overflow-x-hidden pr-1 overscroll-contain" style="-webkit-overflow-scrolling:touch"></div>
           </div>
 
           <!-- Title Overview & Cast -->
@@ -1227,6 +1244,8 @@
       seasonsData: [],
       episodesData: [],
       sources: [],
+      trailers: [],
+      activeTrailerId: null,
       activeSourceId: null,
       sourceCat: 'all',
       failedSourceIds: new Set(),
@@ -1257,32 +1276,7 @@
     function buildOfficialSources(details) {
       const list = [];
       const videos = (details.videos && Array.isArray(details.videos.results)) ? details.videos.results : [];
-      const ytVideos = videos.filter(v => v.site === 'YouTube' && v.key);
-
-      // Sort: verified Hindi first, then Official Trailer, then Teaser/Clip
-      ytVideos.sort((a, b) => {
-        const aHi = a.iso_639_1 === 'hi' ? 1 : 0;
-        const bHi = b.iso_639_1 === 'hi' ? 1 : 0;
-        if (aHi !== bHi) return bHi - aHi;
-        const score = v => v.type === 'Trailer' ? 3 : (v.type === 'Teaser' ? 2 : 1);
-        return score(b) - score(a);
-      });
-
-      ytVideos.slice(0, 6).forEach((v, idx) => {
-        const lang = v.iso_639_1 || details.original_language || 'en';
-        list.push({
-          id: `tmdb-yt-${v.key}`,
-          name: v.name || `${v.type || 'Trailer'} ${idx + 1}`,
-          provider: 'TMDB Official Video',
-          type: 'youtube',
-          key: v.key,
-          langCode: lang,
-          langLabel: langName(lang),
-          isHindiVerified: lang === 'hi',
-          isMulti: false,
-          status: 'ready'
-        });
-      });
+      // YouTube trailers are rendered separately and never appear in streaming servers.
 
       // External provider embeds. These providers do not expose reliable audio metadata here,
       // so their language is deliberately marked UNVERIFIED (never claim Hindi automatically).
@@ -1363,6 +1357,16 @@
       return list;
     }
 
+    function renderTrailerPanel() {
+      const stage = document.getElementById('trailerStage');
+      const list = document.getElementById('trailerList');
+      const trailers = playerState.trailers || [];
+      if (!trailers.length) { stage.innerHTML = '<div class="w-full h-full flex items-center justify-center p-5 text-sm text-muted">No official trailer available for this title.</div>'; list.innerHTML = ''; return; }
+      const selected = trailers.find(v => v.key === playerState.activeTrailerId) || trailers[0];
+      stage.innerHTML = '<iframe class="w-full h-full absolute inset-0" src="https://www.youtube.com/embed/' + encodeURIComponent(selected.key) + '?rel=0&playsinline=1" title="' + escapeHtml(selected.name || 'Official trailer') + '" frameborder="0" allow="accelerometer; autoplay; encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe>';
+      list.innerHTML = trailers.map(v => '<button type="button" data-trailer-key="' + escapeHtml(v.key) + '" class="trailer-pick shrink-0 max-w-[230px] text-left rounded-full px-3.5 py-2 text-xs font-semibold ' + (v.key === selected.key ? 'clay-pill-active' : 'clay-inset text-muted') + '">' + escapeHtml(v.name || v.type || 'Trailer') + '</button>').join('');
+      list.querySelectorAll('.trailer-pick').forEach(btn => btn.addEventListener('click', () => { playerState.activeTrailerId = btn.dataset.trailerKey; renderTrailerPanel(); }));
+    }
     function renderSourceList() {
       const wrap = document.getElementById('sourceList');
       const notice = document.getElementById('hindiNotice');
@@ -1702,6 +1706,8 @@
       document.getElementById('collectionPageView').classList.add('hidden');
       document.getElementById('playerPageView').classList.remove('hidden');
       document.getElementById('playerStage').innerHTML = `<div class="skeleton w-full h-full"></div>`;
+      document.getElementById('trailerStage').innerHTML = '<p class="text-sm text-muted">Loading trailers…</p>';
+      document.getElementById('trailerList').innerHTML = '';
       document.getElementById('playerInfoCard').innerHTML = `<div class="skeleton h-6 w-1/2 rounded-full"></div><div class="skeleton h-4 w-full rounded-full"></div>`;
       document.getElementById('playerSidebar').innerHTML = `<div class="clay-surface rounded-[28px] p-5"><div class="skeleton h-64 rounded-2xl"></div></div>`;
       document.getElementById('similarSection').classList.add('hidden');
@@ -1715,6 +1721,13 @@
         playerState.item = fullItem;
         activeModalItem = fullItem;
 
+        const videoResults = (fullItem.videos && Array.isArray(fullItem.videos.results)) ? fullItem.videos.results : [];
+        playerState.trailers = videoResults.filter(v => v.site === 'YouTube' && v.key).sort((a, b) => {
+          const rank = v => v.type === 'Trailer' ? 3 : (v.type === 'Teaser' ? 2 : 1);
+          return rank(b) - rank(a);
+        }).slice(0, 8);
+        playerState.activeTrailerId = playerState.trailers[0]?.key || null;
+        renderTrailerPanel();
         playerState.sources = buildOfficialSources(fullItem);
         updatePlayerSaveBtn();
         renderPlayerInfo(fullItem);
@@ -1946,4 +1959,3 @@
   </script>
 </body>
 </html>
-```
