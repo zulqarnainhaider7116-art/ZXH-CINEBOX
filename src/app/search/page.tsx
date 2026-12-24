@@ -1,0 +1,1 @@
+import {Suspense} from "react";import SearchClient from "@/components/SearchClient";import {PageSkeleton} from "@/components/GlassSkeleton";export default function SearchPage(){return <Suspense fallback={<PageSkeleton/>}><SearchClient/></Suspense>}
