@@ -55,7 +55,7 @@ function clientToken() {
   return timestamp + "," + md5(reversed);
 }
 
-function aoneroomHeaders(token = "", referer = AONEROOM_SITE + "/", protectedRequest = false) {
+function aoneroomHeaders(token = "", referer = AONEROOM_SITE + "/", protectedRequest = false, source) {
   return {
     "accept": "application/json",
     "content-type": "application/json",
@@ -65,6 +65,7 @@ function aoneroomHeaders(token = "", referer = AONEROOM_SITE + "/", protectedReq
     "origin": AONEROOM_SITE,
     "referer": referer,
     ...(protectedRequest ? {"x-fetc-url":"h5sec "} : {}),
+    ...(source !== undefined ? {"x-source":source} : {}),
     ...(token ? {"authorization":"Bearer "+token} : {"x-client-token":clientToken()})
   };
 }
@@ -95,7 +96,7 @@ async function aoneroomFetch(path, retry = true, options = {}) {
   const referer=options.referer || AONEROOM_SITE+"/";
   const response=await fetch(url,{
     method:"GET",
-    headers:aoneroomHeaders(token,referer,!!options.protectedRequest),
+    headers:aoneroomHeaders(token,referer,!!options.protectedRequest,options.source),
     cf:{cacheTtl:0}
   });
   saveAoneroomToken(response);
@@ -164,7 +165,7 @@ async function handleAoneroom(request, pathname, search) {
       const se = isTv ? Math.max(1, season || 1) : 0;
       const ep = isTv ? Math.max(1, episode || 1) : 0;
       const playPath = "/subject/play?subjectId=" + encodeURIComponent(subject.subjectId) + "&se=" + se + "&ep=" + ep + "&detailPath=" + encodeURIComponent(detailPath);
-      let play = await aoneroomFetch(playPath, true, {protectedRequest:true, referer:AONEROOM_SITE+"/watch/"+detailPath});
+      let play = await aoneroomFetch(playPath, true, {protectedRequest:true, referer:AONEROOM_SITE+"/watch/"+detailPath, source:search.get("utm_source") || ""});
       let streams = Array.isArray(play?.streams) ? play.streams : [];
       if (!streams.length) {
         try {
