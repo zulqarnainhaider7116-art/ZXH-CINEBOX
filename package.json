@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "cf:build": "npm run build"
+    "cf:build": "node scripts/build-pages-proxy.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
