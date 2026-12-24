@@ -2,7 +2,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import {useEffect,useState} from "react";
-import {useSearchParams} from "next/navigation";
 import type {MediaDetails,Media,SeasonDetails,Video} from "@/lib/types";
 import {useSaved} from "@/components/WatchlistProvider";
 import PosterCard from "@/components/PosterCard";
@@ -10,8 +9,8 @@ import SourceSelector from "@/components/SourceSelector";
 import EpisodePicker from "@/components/EpisodePicker";
 import styles from "./PlayerScreen.module.css";
 import {AUTHORIZED_CUSTOM_SOURCES} from "@/config/authorizedSources";
-export default function PlayerScreen({item,type,video,seasonData}:{item:MediaDetails;type:"movie"|"tv";video?:Video;seasonData?:SeasonDetails}){
- const searchParams=useSearchParams();const showTrailer=searchParams.get("view")==="trailer";
+export default function PlayerScreen({item,type,video,seasonData,viewTrailer=false}:{item:MediaDetails;type:"movie"|"tv";video?:Video;seasonData?:SeasonDetails;viewTrailer?:boolean}){
+ const showTrailer=viewTrailer;
  const {has,toggle}=useSaved();const [season,setSeason]=useState(seasonData?.season_number??item.seasons?.find(s=>s.season_number>0)?.season_number??1);const [episodes,setEpisodes]=useState(seasonData?.episodes??[]);const [episode,setEpisode]=useState<number|undefined>();const [busy,setBusy]=useState(false);const [full,setFull]=useState(false);const saved=has(item.id);const customSources=AUTHORIZED_CUSTOM_SOURCES.filter(source=>source.tmdbId===item.id&&source.mediaType===type);const media:Media={...item,media_type:type};
  useEffect(()=>{if(type!=="tv"||seasonData)return;let active=true;fetch(`/api/tmdb/tv/${item.id}/season/${season}`).then(r=>r.json()).then(data=>{if(active&&Array.isArray(data.episodes))setEpisodes(data.episodes as SeasonDetails["episodes"]);}).catch(()=>undefined);return()=>{active=false};},[item.id,season,type,seasonData]);
  const trailer=video?.site==="YouTube"?`https://www.youtube.com/embed/${video.key}?autoplay=0&rel=0&origin=${encodeURIComponent(typeof window!=="undefined"?window.location.origin:"https://cinebox.app")}`:null;
