@@ -72,7 +72,7 @@ export async function getAoneroomTrending(): Promise<AoneroomTitle[]> {
     .map((item) => ({
       subjectId: asString(item.subjectId),
       title: asString(item.title) || "Untitled",
-      type: item.subjectType === 1 ? "movie" : "tv",
+      type: item.subjectType === 1 ? ("movie" as const) : ("tv" as const),
       cover: coverOf(item.cover),
       rating: Number.parseFloat(asString(item.imdbRatingValue)) || 0,
       releaseDate: asString(item.releaseDate),
