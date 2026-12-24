@@ -30,7 +30,7 @@ export default async function AoneroomPage() {
       </div>
 
       <div className={styles.notice}>
-        Catalogue only · Aoneroom IDs are separate from TMDB IDs. No Aoneroom playback or stream resolver is connected.
+        Separate catalogue · Aoneroom titles open their own detail page and playback flow. TMDB IDs and existing CineBox sources remain separate.
       </div>
 
       {unavailable ? (
