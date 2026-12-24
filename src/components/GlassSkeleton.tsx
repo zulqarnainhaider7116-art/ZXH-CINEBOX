@@ -1,4 +1,4 @@
 import styles from "./GlassSkeleton.module.css";
 export function GlassSkeleton({className="",style}:{className?:string;style?:React.CSSProperties}){return <div aria-hidden="true" className={`${styles.skeleton} ${className}`} style={style}/>;}
-export function PosterSkeletons({count=8}:{count?:number}){return <div className={styles.row}>{Array.from({length:count},(_,i)=><GlassSkeleton key={i} className={styles.poster}/>)}</div>;}
-export function PageSkeleton(){return <main className="page-shell"><GlassSkeleton className={styles.hero}/><PosterSkeletons/></main>;}
+export function PosterSkeletons({count=8}:{count?:number}){return <div className={styles.row}>{Array.from({length:count},(_,i)=><div key={i} className={styles.posterWrap}><GlassSkeleton className={styles.poster}/><GlassSkeleton className={styles.textLine}/><GlassSkeleton className={styles.shortLine}/></div>)}</div>;}
+export function PageSkeleton(){return <main className="page-shell"><div className={styles.heroFrame}><GlassSkeleton className={styles.hero}/></div><div className={styles.pageLines}><GlassSkeleton className={styles.line}/><GlassSkeleton className={styles.lineShort}/></div><PosterSkeletons count={6}/><div className={styles.player}/><div className={styles.pageLines}><GlassSkeleton className={styles.line}/><GlassSkeleton className={styles.line}/></div></main>;}
