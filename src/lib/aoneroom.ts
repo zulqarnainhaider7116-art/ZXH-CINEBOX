@@ -73,7 +73,7 @@ function clientToken(): string { const ts=String(Math.floor(Date.now()/1000)); r
 const SITE = "https://movibox.xyz";
 const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36";
 
-function headers(referer = SITE + "/", protectedRequest = false): HeadersInit {
+function headers(referer = SITE + "/", protectedRequest = false, source?: string): HeadersInit {
   return {
     Accept: "application/json",
     "Content-Type": "application/json",
@@ -83,6 +83,7 @@ function headers(referer = SITE + "/", protectedRequest = false): HeadersInit {
     Origin: SITE,
     Referer: referer,
     ...(protectedRequest ? { "x-fetc-url": "h5sec " } : {}),
+    ...(source !== undefined ? { "X-Source": source } : {}),
     ...(cachedToken ? { Authorization: "Bearer " + cachedToken } : { "X-Client-Token": clientToken() }),
   };
 }
@@ -96,13 +97,13 @@ function coverOf(value: UpstreamItem["cover"]): string {
   return url.startsWith("https://") ? url : "";
 }
 
-async function fetchJson(url: string, referer = SITE + "/", protectedRequest = false): Promise<any> {
+async function fetchJson(url: string, referer = SITE + "/", protectedRequest = false, source?: string): Promise<any> {
   if (!cachedToken || Date.now() - tokenAt > 6 * 24 * 60 * 60 * 1000) {
     const bootstrap = await fetch(`${API}/home`, { headers: headers(), cache: "no-store", signal: AbortSignal.timeout(15000) });
     const raw = bootstrap.headers.get("x-user");
     if (raw) { try { cachedToken = JSON.parse(raw).token || ""; if (cachedToken) tokenAt = Date.now(); } catch {} }
   }
-  const response = await fetch(url, { headers: headers(referer, protectedRequest), cache: "no-store", signal: AbortSignal.timeout(15000) });
+  const response = await fetch(url, { headers: headers(referer, protectedRequest, source), cache: "no-store", signal: AbortSignal.timeout(15000) });
   const raw = response.headers.get("x-user");
   if (raw) { try { const token = JSON.parse(raw).token; if (token) { cachedToken = token; tokenAt = Date.now(); } } catch {} }
   if (!response.ok) throw new Error(`Aoneroom returned HTTP ${response.status}`);
@@ -170,14 +171,14 @@ export async function getAoneroomDetail(detailPath: string): Promise<AoneroomDet
 }
 
 /** Resolve playable qualities for a selected language/episode using the public H5 play endpoint. */
-export async function getAoneroomStreams(detailPath: string, season = 0, episode = 0, trackPath = detailPath): Promise<AoneroomStream[]> {
+export async function getAoneroomStreams(detailPath: string, season = 0, episode = 0, trackPath = detailPath, source = ""): Promise<AoneroomStream[]> {
   const detail = await getAoneroomDetail(trackPath);
   const isTv = detail.type === "tv";
   const se = isTv ? Math.max(1, Number(season) || 1) : 0;
   const ep = isTv ? Math.max(1, Number(episode) || 1) : 0;
   const playReferer = `${SITE}/play/${trackPath}`;
   const url = `${API}/subject/play?subjectId=${encodeURIComponent(detail.subjectId)}&se=${se}&ep=${ep}&detailPath=${encodeURIComponent(trackPath)}`;
-  let payload = await fetchJson(url, playReferer, true);
+  let payload = await fetchJson(url, playReferer, true, source);
   let streams = Array.isArray(payload.data?.streams) ? payload.data.streams : [];
   if (streams.length === 0) {
     const downloadUrl = `${API}/subject/download?subjectId=${encodeURIComponent(detail.subjectId)}&se=${se}&ep=${ep}&detailPath=${encodeURIComponent(trackPath)}`;
