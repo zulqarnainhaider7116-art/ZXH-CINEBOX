@@ -1,13 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
-import { getAoneroomTrending } from "@/lib/aoneroom";
+import { getAoneroomTrending, type AoneroomTitle } from "@/lib/aoneroom";
 import styles from "./aoneroom.module.css";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 900;
 
 export default async function AoneroomPage() {
-  let items = [];
+  let items: AoneroomTitle[] = [];
   let unavailable = false;
 
   try {
