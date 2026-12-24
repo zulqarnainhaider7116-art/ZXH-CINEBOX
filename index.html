@@ -349,10 +349,6 @@
         </button>
 
         <div class="flex items-center gap-2.5">
-          <button id="playerFullscreenBtn" type="button" class="clay-pill rounded-full px-4 py-2.5 text-xs sm:text-sm font-semibold text-ink inline-flex items-center gap-1.5">
-            <i data-lucide="maximize" class="w-4 h-4 text-slateBlue"></i>
-            <span class="hidden sm:inline">Fullscreen</span>
-          </button>
           <button id="playerPageSaveBtn" type="button" class="clay-btn-primary rounded-full px-5 py-2.5 text-xs sm:text-sm font-bold inline-flex items-center gap-2">
             <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
             <span>My List</span>
@@ -374,7 +370,7 @@
                 <p id="playerNowPlaying" class="font-display font-bold text-ink truncate">Loading...</p>
                 <p id="playerSourceMeta" class="text-xs text-muted mt-0.5">Checking verified TMDB video sources...</p>
               </div>
-              <span id="playerAudioBadge" class="clay-inset rounded-full px-3 py-1 text-xs font-bold text-slateBlue shrink-0">Audio: —</span>
+              <span id="playerAudioBadge" class="clay-inset rounded-full px-3 py-1 text-xs font-bold text-slateBlue shrink-0">STREAM</span>
             </div>
           </div>
 
@@ -382,25 +378,11 @@
 
           <!-- Independent Streaming Server Selector -->
           <div id="streamServersPanel" class="clay-surface rounded-[28px] p-4 sm:p-5 space-y-4 min-w-0">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 class="font-display font-bold text-base sm:text-lg text-ink">Streaming Servers</h3>
-                <p class="text-xs text-muted mt-0.5">Choose a server below. Audio language is shown only when verified.</p>
-              </div>
-              <div class="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar">
-                <button type="button" data-scat="all" class="src-cat-btn clay-pill clay-pill-active rounded-full px-3.5 py-1.5 text-xs font-semibold shrink-0">All Sources</button>
-                <button type="button" data-scat="hi" class="src-cat-btn clay-pill rounded-full px-3.5 py-1.5 text-xs font-semibold text-muted hover:text-ink shrink-0">Hindi</button>
-                <button type="button" data-scat="multi" class="src-cat-btn clay-pill rounded-full px-3.5 py-1.5 text-xs font-semibold text-muted hover:text-ink shrink-0">Multi Audio</button>
-                <button type="button" data-scat="en" class="src-cat-btn clay-pill rounded-full px-3.5 py-1.5 text-xs font-semibold text-muted hover:text-ink shrink-0">English</button>
-              </div>
+            <div class="flex items-center justify-between gap-3">
+              <div><h3 class="font-display font-bold text-base sm:text-lg text-ink">Select Stream</h3><p class="text-xs text-muted mt-0.5">Swipe left or right to choose a server.</p></div>
+              <span id="sourceCount" class="text-xs font-bold text-muted shrink-0"></span>
             </div>
-
-            <div id="hindiNotice" class="hidden clay-inset rounded-2xl px-4 py-2.5 text-xs font-medium text-muted flex items-center gap-2">
-              <i data-lucide="info" class="w-4 h-4 text-coral shrink-0"></i>
-              <span>No source has verified Hindi audio metadata for this title. External players may offer audio tracks; check their Audio menu.</span>
-            </div>
-
-            <div id="sourceList" class="flex flex-col gap-2 max-h-[330px] overflow-y-auto overflow-x-hidden pr-1 overscroll-contain" style="-webkit-overflow-scrolling:touch"></div>
+            <div id="sourceList" class="flex flex-nowrap gap-3 overflow-x-auto overflow-y-hidden max-w-full pb-3 no-scrollbar snap-x snap-mandatory" style="-webkit-overflow-scrolling:touch;touch-action:pan-x"></div>
           </div>
 
           <!-- Title Overview & Cast -->
@@ -1324,14 +1306,10 @@
         list.push({
           id: `embed-${provider.id}`,
           name: provider.name,
-          provider: 'External Embed · Audio unverified',
+          provider: provider.name,
           type: 'embed',
           url,
-          langCode: 'und',
-          langLabel: 'Language unverified',
-          isHindiVerified: false,
-          isMulti: false,
-          status: 'unverified'
+          langCode: '', langLabel: '', isHindiVerified: false, isMulti: false, status: 'ready'
         });
       });
 
@@ -1439,50 +1417,21 @@
 
     function renderSourceList() {
       const wrap = document.getElementById('sourceList');
-      const notice = document.getElementById('hindiNotice');
-      const hasHindi = playerState.sources.some(src => src.isHindiVerified);
-
-      notice.classList.toggle('hidden', hasHindi || playerState.sourceCat === 'en');
-
-      const filtered = playerState.sources.filter(src => {
-        if (playerState.sourceCat === 'all') return true;
-        if (playerState.sourceCat === 'hi') return src.isHindiVerified;
-        if (playerState.sourceCat === 'multi') return src.isMulti;
-        if (playerState.sourceCat === 'en') return src.langCode === 'en';
-        return true;
-      });
-
-      if (!filtered.length) {
-        wrap.innerHTML = `<div class="sm:col-span-2 clay-inset rounded-2xl p-4 text-center text-xs text-muted">No verified sources in this language filter. Switch to <strong>All Sources</strong> to view available audio.</div>`;
-        return;
-      }
-
+      const filtered = playerState.sources || [];
+      const count = document.getElementById('sourceCount');
+      if (count) count.textContent = filtered.length + ' SERVERS';
       wrap.innerHTML = filtered.map(src => {
         const active = src.id === playerState.activeSourceId;
         const failed = playerState.failedSourceIds.has(src.id);
-        const statusLabel = failed ? 'Failed' : (active ? 'Active' : 'Ready');
-        const statusDot = failed ? 'bg-red-500' : (active ? 'bg-sage' : 'bg-slate-400');
-
+        const statusLabel = failed ? 'Unavailable' : (active ? 'Selected' : 'Available');
         return `
-          <button type="button" data-src-id="${escapeHtml(src.id)}" class="src-pick-btn text-left rounded-2xl p-3.5 transition-all ${active ? 'clay-pill-active' : 'clay-inset hover:bg-white/75'}">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-display font-bold text-sm truncate">${escapeHtml(src.name)}</span>
-              <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide shrink-0 ${active ? 'text-white/90' : 'text-muted'}">
-                <span class="w-2 h-2 rounded-full ${statusDot}"></span>${statusLabel}
-              </span>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5 mt-2 text-[11px] font-semibold ${active ? 'text-white/85' : 'text-subtle'}">
-              <span>${escapeHtml(src.provider)}</span>
-              <span>•</span>
-              <span class="${src.isHindiVerified && !active ? 'text-coral font-bold' : ''}">${escapeHtml(src.langLabel)}${src.isHindiVerified ? ' (Verified)' : ''}</span>
-            </div>
-          </button>
-        `;
+          <button type="button" data-src-id="${escapeHtml(src.id)}" class="src-pick-btn snap-start shrink-0 w-[148px] sm:w-[170px] text-left rounded-2xl p-3.5 transition-all ${active ? 'clay-pill-active' : 'clay-inset hover:bg-white/75'}">
+            <span class="block font-display font-bold text-sm truncate">${escapeHtml(src.name)}</span>
+            <span class="block text-[10px] mt-1 mb-3 ${active ? 'text-white/80' : 'text-muted'}">${statusLabel}</span>
+            <span class="inline-flex items-center justify-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-extrabold ${active ? 'bg-white text-ink' : 'bg-slateBlue text-white'}">▶ STREAM</span>
+          </button>`;
       }).join('');
-
-      wrap.querySelectorAll('.src-pick-btn').forEach(btn => {
-        btn.addEventListener('click', () => selectPlayerSource(btn.dataset.srcId));
-      });
+      wrap.querySelectorAll('.src-pick-btn').forEach(btn => btn.addEventListener('click', () => selectPlayerSource(btn.dataset.srcId)));
     }
 
     function selectPlayerSource(sourceId) {
@@ -1518,8 +1467,8 @@
         return;
       }
 
-      audioBadge.textContent = `Audio: ${src.langLabel}`;
-      sourceMeta.textContent = `${src.provider} · ${src.name}`;
+      audioBadge.textContent = 'STREAM';
+      sourceMeta.textContent = `Playing via ${src.name}`;
 
       if (src.type === 'embed') {
         const safeUrl = /^https:\/\/[a-z0-9.-]+(?::\d+)?\//i.test(src.url) ? src.url : '';
@@ -1535,17 +1484,14 @@
             title="${escapeHtml(src.name)}"
             loading="eager"
             referrerpolicy="strict-origin-when-cross-origin"
-            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-            allowfullscreen
+            allow="autoplay; encrypted-media; picture-in-picture"
           ></iframe>
           <div class="absolute bottom-3 left-3 right-3 flex justify-between gap-2 pointer-events-none">
             <span class="rounded-full bg-black/70 text-white px-3 py-1.5 text-[10px]">Audio language not verified</span>
             <button id="openExternalPlayer" type="button" class="pointer-events-auto rounded-full bg-white/95 text-ink px-3 py-1.5 text-[10px] font-bold">Open player</button>
           </div>
         `;
-        const openBtn = document.getElementById('openExternalPlayer');
-        if (openBtn) openBtn.addEventListener('click', () => window.open(safeUrl, '_blank', 'noopener,noreferrer'));
-        return;
+                return;
       }
 
       if (src.type === 'mp4') {
@@ -1917,18 +1863,6 @@
     document.getElementById('playerBackBtn').addEventListener('click', closePlayerPage);
     document.getElementById('playerPageSaveBtn').addEventListener('click', () => {
       if (playerState.item) toggleSave(playerState.item);
-    });
-    document.getElementById('playerFullscreenBtn').addEventListener('click', () => {
-      const stage = document.getElementById('playerStage');
-      if (stage && stage.requestFullscreen) stage.requestFullscreen().catch(() => {});
-      else if (stage && stage.webkitRequestFullscreen) stage.webkitRequestFullscreen();
-    });
-    document.querySelectorAll('.src-cat-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        playerState.sourceCat = btn.dataset.scat;
-        updateSourceCatButtons();
-        renderSourceList();
-      });
     });
 
     document.querySelectorAll('.col-sort-btn').forEach(btn => {
