@@ -382,7 +382,7 @@
             <div class="px-2 pt-3.5 pb-1 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
               <div class="min-w-0">
                 <p id="playerNowPlaying" class="font-display font-bold text-ink truncate">Loading...</p>
-                <p id="playerSourceMeta" class="text-xs text-muted mt-0.5">Checking verified TMDB video sources...</p>
+                <p id="playerSourceMeta" class="text-xs text-muted mt-0.5">Choose a stream server below.</p>
               </div>
               <span id="playerAudioBadge" class="clay-inset rounded-full px-3 py-1 text-xs font-bold text-slateBlue shrink-0">STREAM</span>
             </div>
@@ -1717,7 +1717,6 @@
       document.getElementById('collectionPageView').classList.add('hidden');
       document.getElementById('playerPageView').classList.remove('hidden');
       document.getElementById('playerStage').innerHTML = `<div class="skeleton w-full h-full"></div>`;
-      document.getElementById('trailerList').innerHTML = '';
       document.getElementById('streamServersPanel').classList.remove('hidden');
       playerState.playMode = 'watch';
       document.getElementById('playerInfoCard').innerHTML = `<div class="skeleton h-6 w-1/2 rounded-full"></div><div class="skeleton h-4 w-full rounded-full"></div>`;
