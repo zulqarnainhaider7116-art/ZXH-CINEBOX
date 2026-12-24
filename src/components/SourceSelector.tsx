@@ -1,2 +1,14 @@
-"use client";import {useState} from "react";import type {Video} from "@/lib/types";import type {AuthorizedSource} from "@/config/authorizedSources";import styles from "./SourceSelector.module.css";
-export default function SourceSelector({videos,sources}:{videos:Video[];sources:AuthorizedSource[]}){const [selected,setSelected]=useState<string>("");const languageVideos=videos.filter(v=>v.site==="YouTube"&&v.type==="Trailer");const hindi=languageVideos.filter(v=>v.iso_639_1==="hi");return <section className={styles.box}><div><h3>Sources & Audio</h3><p>Licensed streams and official TMDB video metadata</p></div><div className={styles.tags}><span>All</span><span>Hindi</span><span>Multi</span><span>English</span></div>{sources.length>0?<div className={styles.sourceList}>{sources.map(source=><button key={source.id} className={selected===source.id?styles.selected:""} onClick={()=>setSelected(source.id)}>{source.label} · {source.type.toUpperCase()}</button>)}</div>:<p className={styles.notice}>No licensed stream is configured for this title.</p>}{hindi.length>0?<p className={styles.verified}>✓ Verified Hindi · TMDB lists {hindi.length} Hindi-language official video item(s)</p>:<p className={styles.notice}>Hindi audio is unverified in TMDB metadata.</p>}</section>}
+"use client";
+import type {Video} from "@/lib/types";
+import type {AuthorizedSource} from "@/config/authorizedSources";
+import {STREAM_SERVERS} from "@/config/streamServers";
+import styles from "./SourceSelector.module.css";
+
+export default function SourceSelector({videos: _videos,sources,selectedServerId,onServerChange}:{videos:Video[];sources:AuthorizedSource[];selectedServerId:string;onServerChange:(id:string)=>void}){
+ return <section className={styles.box} aria-label="Streaming servers">
+  <div className={styles.sourceList}>
+   {STREAM_SERVERS.map(server=><button key={server.id} type="button" className={selectedServerId===server.id?styles.selected:""} onClick={()=>onServerChange(server.id)} aria-pressed={selectedServerId===server.id}><strong>{server.label}</strong><span>{server.provider}</span></button>)}
+   {sources.map(source=><span key={source.id} className={styles.customSource}>{source.label}</span>)}
+  </div>
+ </section>;
+}
