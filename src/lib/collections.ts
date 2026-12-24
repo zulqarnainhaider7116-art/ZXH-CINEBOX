@@ -1,7 +1,7 @@
 import type { CollectionConfig } from "@/lib/types";
 export const collections: CollectionConfig[] = [
  {slug:"trending",title:"Trending Now",description:"The titles everyone is talking about.",movieParams:{},tvParams:{}},
- {slug:"hollywood",title:"Hollywood",description:"Popular stories from around the world of English-language cinema.",movieParams:{with_original_language:"en"},tvParams:{with_original_language:"en"}},
+ {slug:"hollywood",title:"Hollywood",description:"",movieParams:{with_original_language:"en"},tvParams:{with_original_language:"en"}},
  {slug:"bollywood",title:"Bollywood & Hindi",description:"Hindi-language films and series worth adding to your list.",movieParams:{with_original_language:"hi"},tvParams:{with_original_language:"hi"}},
  {slug:"korean",title:"K-Drama & Korean",description:"Korean films and series, from romance to thrillers.",movieParams:{with_original_language:"ko"},tvParams:{with_original_language:"ko"}},
  {slug:"chinese",title:"Chinese — C-Drama & Movies",description:"Chinese-language stories for every mood.",movieParams:{with_original_language:"zh"},tvParams:{with_original_language:"zh"}},
