@@ -50,16 +50,40 @@ type UpstreamItem = {
 };
 
 const API = "https://h5-api.aoneroom.com/wefeed-h5api-bff";
-const SITE = "https://movieboxonline.net";
+let cachedToken = "";
+let tokenAt = 0;
+
+function md5(input: string): string {
+  const bytes = new TextEncoder().encode(input);
+  const bitLength = bytes.length * 8;
+  const length = (((bytes.length + 8) >>> 6) + 1) * 64;
+  const data = new Uint8Array(length); data.set(bytes); data[bytes.length] = 0x80;
+  const view = new DataView(data.buffer);
+  view.setUint32(length - 8, bitLength >>> 0, true);
+  view.setUint32(length - 4, Math.floor(bitLength / 0x100000000), true);
+  let a0=0x67452301,b0=0xefcdab89,c0=0x98badcfe,d0=0x10325476;
+  const shifts=[7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+  const k=Array.from({length:64},(_,i)=>Math.floor(Math.abs(Math.sin(i+1))*0x100000000)>>>0);
+  for(let off=0;off<length;off+=64){const m=new Uint32Array(16);for(let i=0;i<16;i++)m[i]=view.getUint32(off+i*4,true);let a=a0,b=b0,cc=c0,d=d0;
+    for(let i=0;i<64;i++){let f,g;if(i<16){f=(b&cc)|(~b&d);g=i;}else if(i<32){f=(d&b)|(~d&cc);g=(5*i+1)%16;}else if(i<48){f=b^cc^d;g=(3*i+5)%16;}else{f=cc^(b|~d);g=(7*i)%16;}const sum=(a+f+k[i]+m[g])>>>0;const rot=((sum<<shifts[i])|(sum>>>(32-shifts[i])))>>>0;const next=(b+rot)>>>0;a=d;d=cc;cc=b;b=next;}
+    a0=(a0+a)>>>0;b0=(b0+b)>>>0;c0=(c0+cc)>>>0;d0=(d0+d)>>>0;}
+  return [a0,b0,c0,d0].map(n=>[0,8,16,24].map(s=>((n>>>s)&255).toString(16).padStart(2,"0")).join("")).join("");
+}
+function clientToken(): string { const ts=String(Math.floor(Date.now()/1000)); return ts+","+md5(ts.split("").reverse().join("")); }
+const SITE = "https://movibox.xyz";
 const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36";
 
-function headers(referer = SITE + "/"): HeadersInit {
+function headers(referer = SITE + "/", protectedRequest = false): HeadersInit {
   return {
     Accept: "application/json",
+    "Content-Type": "application/json",
     "User-Agent": UA,
-    "X-Client-Info": '{"timezone":"Asia/Karachi"}',
+    "X-Client-Info": JSON.stringify({ timezone: "Asia/Karachi" }),
+    "X-Request-Lang": "en",
     Origin: SITE,
     Referer: referer,
+    ...(protectedRequest ? { "x-fetc-url": "h5sec " } : {}),
+    ...(cachedToken ? { Authorization: "Bearer " + cachedToken } : { "X-Client-Token": clientToken() }),
   };
 }
 
@@ -72,8 +96,15 @@ function coverOf(value: UpstreamItem["cover"]): string {
   return url.startsWith("https://") ? url : "";
 }
 
-async function fetchJson(url: string, referer?: string): Promise<any> {
-  const response = await fetch(url, { headers: headers(referer), cache: "no-store", signal: AbortSignal.timeout(15000) });
+async function fetchJson(url: string, referer = SITE + "/", protectedRequest = false): Promise<any> {
+  if (!cachedToken || Date.now() - tokenAt > 6 * 24 * 60 * 60 * 1000) {
+    const bootstrap = await fetch(`${API}/home`, { headers: headers(), cache: "no-store", signal: AbortSignal.timeout(15000) });
+    const raw = bootstrap.headers.get("x-user");
+    if (raw) { try { cachedToken = JSON.parse(raw).token || ""; if (cachedToken) tokenAt = Date.now(); } catch {} }
+  }
+  const response = await fetch(url, { headers: headers(referer, protectedRequest), cache: "no-store", signal: AbortSignal.timeout(15000) });
+  const raw = response.headers.get("x-user");
+  if (raw) { try { const token = JSON.parse(raw).token; if (token) { cachedToken = token; tokenAt = Date.now(); } } catch {} }
   if (!response.ok) throw new Error(`Aoneroom returned HTTP ${response.status}`);
   const payload = await response.json();
   if (!payload || typeof payload !== "object" || payload.code !== 0) throw new Error(payload?.message || "Invalid Aoneroom response");
@@ -82,7 +113,7 @@ async function fetchJson(url: string, referer?: string): Promise<any> {
 
 /** Read-only public trending catalogue. */
 export async function getAoneroomTrending(): Promise<AoneroomTitle[]> {
-  const payload = await fetchJson(`${API}/subject/trending?page=1&perPage=30`);
+  const payload = await fetchJson(`${API}/subject/trending?page=1&perPage=24`);
   const data = payload.data;
   const list = Array.isArray(data) ? data : Array.isArray(data?.subjectList) ? data.subjectList : Array.isArray(data?.items) ? data.items : [];
   return (list as UpstreamItem[])
@@ -103,7 +134,7 @@ export async function getAoneroomTrending(): Promise<AoneroomTitle[]> {
 
 export async function getAoneroomDetail(detailPath: string): Promise<AoneroomDetail> {
   if (!/^[a-zA-Z0-9_-]{4,180}$/.test(detailPath)) throw new Error("Invalid Aoneroom title ID");
-  const payload = await fetchJson(`${API}/detail?detailPath=${encodeURIComponent(detailPath)}`);
+  const payload = await fetchJson(`${API}/detail?detailPath=${encodeURIComponent(detailPath)}`, SITE + "/", true);
   const data = payload.data;
   const subject = data?.subject;
   if (!subject) throw new Error("Aoneroom title not found");
@@ -146,12 +177,12 @@ export async function getAoneroomStreams(detailPath: string, season = 0, episode
   const ep = isTv ? Math.max(1, Number(episode) || 1) : 0;
   const playReferer = `${SITE}/play/${trackPath}`;
   const url = `${API}/subject/play?subjectId=${encodeURIComponent(detail.subjectId)}&se=${se}&ep=${ep}&detailPath=${encodeURIComponent(trackPath)}`;
-  let payload = await fetchJson(url, playReferer);
+  let payload = await fetchJson(url, playReferer, true);
   let streams = Array.isArray(payload.data?.streams) ? payload.data.streams : [];
   if (streams.length === 0) {
-    const downloadUrl = `https://movieboxonline.net/wefeed-h5api-bff/subject/download?subjectId=${encodeURIComponent(detail.subjectId)}&se=${se}&ep=${ep}&detailPath=${encodeURIComponent(trackPath)}`;
+    const downloadUrl = `${API}/subject/download?subjectId=${encodeURIComponent(detail.subjectId)}&se=${se}&ep=${ep}&detailPath=${encodeURIComponent(trackPath)}`;
     try {
-      payload = await fetchJson(downloadUrl, playReferer);
+      payload = await fetchJson(downloadUrl, playReferer, true);
       streams = Array.isArray(payload.data?.downloads) ? payload.data.downloads : [];
     } catch {
       streams = [];
