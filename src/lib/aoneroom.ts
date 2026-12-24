@@ -33,14 +33,16 @@ function coverOf(value: UpstreamItem["cover"]): string {
 
 /**
  * Read-only Aoneroom trending catalogue.
- * This uses the documented public GET catalogue endpoint only.
- * It does not mint tokens, call search/auth endpoints, or resolve playback.
+ * Uses the public GET catalogue endpoint only. No token minting, authenticated
+ * search, playback resolution, download, or DRM handling is performed.
  */
 export async function getAoneroomTrending(): Promise<AoneroomTitle[]> {
   const response = await fetch(`${API}?page=1&perPage=30`, {
     headers: {
       Accept: "application/json",
       "User-Agent": "Mozilla/5.0 (compatible; CineBoxCatalog/1.0)",
+      Origin: "https://movieboxonline.net",
+      Referer: "https://movieboxonline.net/",
     },
     next: { revalidate: 900 },
     signal: AbortSignal.timeout(12000),
