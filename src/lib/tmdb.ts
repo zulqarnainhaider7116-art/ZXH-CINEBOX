@@ -4,8 +4,8 @@ function authHeaders(): HeadersInit {
  const token = process.env.TMDB_READ_TOKEN;
  return token ? { Authorization: `Bearer ${token}`, Accept: "application/json" } : { Accept: "application/json" };
 }
-export async function tmdb<T>(path: string, params: Record<string,string|number|undefined> = {}): Promise<T> {
- const url = new URL(`${BASE}/${path.replace(/^\//, "")}`);
+export async function tmdb<T>(path: string, params: Record<string,string|number|boolean|undefined> = {}): Promise<T> {
+ const url = new URL(`${BASE}/${path.replace(/^\\//, "")}`);
  for (const [key,value] of Object.entries(params)) if (value !== undefined && value !== "") url.searchParams.set(key,String(value));
  if (process.env.TMDB_API_KEY) url.searchParams.set("api_key",process.env.TMDB_API_KEY);
  if (!process.env.TMDB_READ_TOKEN && !process.env.TMDB_API_KEY) throw new Error("TMDB credentials are not configured. Add TMDB_API_KEY or TMDB_READ_TOKEN to .env.local.");
