@@ -1,6 +1,6 @@
 const UPSTREAM_ORIGIN = "https://zxh-cinebox.vercel.app";
 const AONEROOM_API = "https://h5-api.aoneroom.com/wefeed-h5api-bff";
-const AONEROOM_SITE = "https://movieboxonline.net";
+const AONEROOM_SITE = "https://movibox.xyz";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -16,63 +16,101 @@ function safe(value) {
 let aoneroomGuestToken = "";
 let aoneroomTokenAt = 0;
 
-function aoneroomHeaders(token = "") {
+function md5(input) {
+  const bytes = new TextEncoder().encode(input);
+  const bitLength = bytes.length * 8;
+  const paddedLength = (((bytes.length + 8) >>> 6) + 1) * 64;
+  const data = new Uint8Array(paddedLength);
+  data.set(bytes);
+  data[bytes.length] = 0x80;
+  const view = new DataView(data.buffer);
+  view.setUint32(paddedLength - 8, bitLength >>> 0, true);
+  view.setUint32(paddedLength - 4, Math.floor(bitLength / 0x100000000), true);
+  let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+  const shifts = [7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+  const k = Array.from({length:64},(_,i)=>Math.floor(Math.abs(Math.sin(i+1))*0x100000000)>>>0);
+  for(let offset=0;offset<data.length;offset+=64){
+    const m=new Uint32Array(16);
+    for(let i=0;i<16;i++) m[i]=view.getUint32(offset+i*4,true);
+    let a=a0,b=b0,cc=c0,d=d0;
+    for(let i=0;i<64;i++){
+      let f,g;
+      if(i<16){f=(b&cc)|(~b&d);g=i;}
+      else if(i<32){f=(d&b)|(~d&cc);g=(5*i+1)%16;}
+      else if(i<48){f=b^cc^d;g=(3*i+5)%16;}
+      else{f=cc^(b|~d);g=(7*i)%16;}
+      const sum=(a+f+k[i]+m[g])>>>0;
+      const rotated=((sum<<shifts[i])|(sum>>>(32-shifts[i])))>>>0;
+      const next=(b+rotated)>>>0;
+      a=d;d=cc;cc=b;b=next;
+    }
+    a0=(a0+a)>>>0;b0=(b0+b)>>>0;c0=(c0+cc)>>>0;d0=(d0+d)>>>0;
+  }
+  return [a0,b0,c0,d0].map(n=>[0,8,16,24].map(s=>((n>>>s)&255).toString(16).padStart(2,"0")).join("")).join("");
+}
+
+function clientToken() {
+  const timestamp = String(Math.floor(Date.now()/1000));
+  const reversed = timestamp.split("").reverse().join("");
+  return timestamp + "," + md5(reversed);
+}
+
+function aoneroomHeaders(token = "", referer = AONEROOM_SITE + "/", protectedRequest = false) {
   return {
     "accept": "application/json",
     "content-type": "application/json",
     "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36",
-    "x-client-info": '{"timezone":"Asia/Karachi"}',
+    "x-client-info": JSON.stringify({timezone:"Asia/Karachi"}),
     "x-request-lang": "en",
-    "x-vip-restrict": "1",
-    "x-no-high-risk-restrict": "0",
     "origin": AONEROOM_SITE,
-    "referer": AONEROOM_SITE + "/",
-    ...(token ? { "authorization": "Bearer " + token } : {})
+    "referer": referer,
+    ...(protectedRequest ? {"x-fetc-url":"h5sec "} : {}),
+    ...(token ? {"authorization":"Bearer "+token} : {"x-client-token":clientToken()})
   };
 }
 
-async function getAoneroomGuestToken() {
-  if (aoneroomGuestToken && Date.now() - aoneroomTokenAt < 20 * 60 * 1000) return aoneroomGuestToken;
-  const response = await fetch(AONEROOM_API + "/home?host=movieboxonline.net", { headers: { "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36", "referer": AONEROOM_SITE + "/" }, cf: { cacheTtl: 0 } });
-  if (!response.ok) throw new Error("Aoneroom guest-token request HTTP " + response.status);
-  const raw = response.headers.get("x-user");
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw);
-      if (parsed?.token) {
-        aoneroomGuestToken = parsed.token;
-        aoneroomTokenAt = Date.now();
-        return aoneroomGuestToken;
-      }
-    } catch {}
-  }
-  const cookie = response.headers.get("set-cookie") || "";
-  const match = cookie.match(/(?:^|[,; ]+)token=([^;]+)/);
-  if (match) {
-    aoneroomGuestToken = match[1];
-    aoneroomTokenAt = Date.now();
-    return aoneroomGuestToken;
-  }
-  throw new Error("Aoneroom guest token unavailable (HTTP " + response.status + ")");
+function saveAoneroomToken(response) {
+  const raw=response.headers.get("x-user");
+  if(!raw)return;
+  try{
+    const token=JSON.parse(raw)?.token;
+    if(token){aoneroomGuestToken=token;aoneroomTokenAt=Date.now();}
+  }catch{}
 }
 
-async function aoneroomFetch(path, retry = true) {
-  const token = await getAoneroomGuestToken();
-  const separator = path.includes("?") ? "&" : "?";
-  const url = AONEROOM_API + path + separator + "host=movieboxonline.net";
-  const response = await fetch(url, { headers: aoneroomHeaders(token), cf: { cacheTtl: 0 } });
-  if (response.status === 401 && retry) {
-    aoneroomGuestToken = "";
-    aoneroomTokenAt = 0;
-    return aoneroomFetch(path, false);
+async function getAoneroomGuestToken() {
+  if(aoneroomGuestToken && Date.now()-aoneroomTokenAt<6*24*60*60*1000) return aoneroomGuestToken;
+  const response=await fetch(AONEROOM_API+"/home",{
+    headers:aoneroomHeaders(),
+    cf:{cacheTtl:0}
+  });
+  saveAoneroomToken(response);
+  if(!response.ok && response.status!==429) throw new Error("Aoneroom bootstrap HTTP "+response.status);
+  return aoneroomGuestToken;
+}
+
+async function aoneroomFetch(path, retry = true, options = {}) {
+  const token=await getAoneroomGuestToken();
+  const url=AONEROOM_API+path;
+  const referer=options.referer || AONEROOM_SITE+"/";
+  const response=await fetch(url,{
+    method:"GET",
+    headers:aoneroomHeaders(token,referer,!!options.protectedRequest),
+    cf:{cacheTtl:0}
+  });
+  saveAoneroomToken(response);
+  if(response.status===401 && retry){
+    aoneroomGuestToken="";
+    aoneroomTokenAt=0;
+    return aoneroomFetch(path,false,options);
   }
-  if (response.status === 429) {
-    const wait = response.headers.get("retry-after") || "";
-    throw new Error("Aoneroom rate-limited requests (HTTP 429)" + (wait ? "; retry after " + wait + " seconds" : ""));
+  if(response.status===429){
+    const wait=response.headers.get("retry-after")||"";
+    throw new Error("Aoneroom rate-limited requests (HTTP 429)"+(wait?"; retry after "+wait+" seconds":""));
   }
-  if (!response.ok) throw new Error("Aoneroom upstream HTTP " + response.status);
-  const payload = await response.json();
-  if (!payload || payload.code !== 0) throw new Error(payload?.message || "Aoneroom catalogue unavailable");
+  if(!response.ok) throw new Error("Aoneroom upstream HTTP "+response.status);
+  const payload=await response.json();
+  if(!payload || payload.code!==0) throw new Error(payload?.message || "Aoneroom API request failed");
   return payload.data;
 }
 
@@ -86,7 +124,7 @@ function pageShell(title, body, script = "") {
 async function handleAoneroom(request, pathname, search) {
   if (pathname === "/api/aoneroom/catalog") {
     try {
-      const data = await aoneroomFetch("/subject/trending?page=1&perPage=30");
+      const data = await aoneroomFetch("/subject/trending?page=1&perPage=24");
       const list = Array.isArray(data) ? data : data?.subjectList || data?.items || [];
       return json({ items: list.filter(x => x && (x.subjectType === 1 || x.subjectType === 2)).map(x => ({
         id: String(x.subjectId || ""), path: String(x.detailPath || ""), title: String(x.title || "Untitled"),
@@ -100,7 +138,7 @@ async function handleAoneroom(request, pathname, search) {
     const detailPath = search.get("path") || "";
     if (!/^[a-zA-Z0-9_-]{4,180}$/.test(detailPath)) return json({ error: "Invalid title ID" }, 400);
     try {
-      const data = await aoneroomFetch("/detail?detailPath=" + encodeURIComponent(detailPath));
+      const data = await aoneroomFetch("/detail?detailPath=" + encodeURIComponent(detailPath), true, {protectedRequest:true});
       const s = data?.subject;
       if (!s) return json({ error: "Title not found" }, 404);
       return json({ detail: {
@@ -126,11 +164,11 @@ async function handleAoneroom(request, pathname, search) {
       const se = isTv ? Math.max(1, season || 1) : 0;
       const ep = isTv ? Math.max(1, episode || 1) : 0;
       const playPath = "/subject/play?subjectId=" + encodeURIComponent(subject.subjectId) + "&se=" + se + "&ep=" + ep + "&detailPath=" + encodeURIComponent(detailPath);
-      let play = await aoneroomFetch(playPath);
+      let play = await aoneroomFetch(playPath, true, {protectedRequest:true, referer:AONEROOM_SITE+"/watch/"+detailPath});
       let streams = Array.isArray(play?.streams) ? play.streams : [];
       if (!streams.length) {
         try {
-          const dl = await aoneroomFetch("/subject/download?subjectId=" + encodeURIComponent(subject.subjectId) + "&se=" + se + "&ep=" + ep + "&detailPath=" + encodeURIComponent(detailPath));
+          const dl = await aoneroomFetch("/subject/download?subjectId=" + encodeURIComponent(subject.subjectId) + "&se=" + se + "&ep=" + ep + "&detailPath=" + encodeURIComponent(detailPath), true, {protectedRequest:true, referer:AONEROOM_SITE+"/watch/"+detailPath});
           streams = Array.isArray(dl?.downloads) ? dl.downloads : [];
         } catch {}
       }
