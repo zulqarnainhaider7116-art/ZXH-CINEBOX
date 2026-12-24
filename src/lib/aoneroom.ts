@@ -146,8 +146,17 @@ export async function getAoneroomStreams(detailPath: string, season = 0, episode
   const ep = isTv ? Math.max(1, Number(episode) || 1) : 0;
   const playReferer = `${SITE}/play/${trackPath}`;
   const url = `${API}/subject/play?subjectId=${encodeURIComponent(detail.subjectId)}&se=${se}&ep=${ep}&detailPath=${encodeURIComponent(trackPath)}`;
-  const payload = await fetchJson(url, playReferer);
-  const streams = Array.isArray(payload.data?.streams) ? payload.data.streams : [];
+  let payload = await fetchJson(url, playReferer);
+  let streams = Array.isArray(payload.data?.streams) ? payload.data.streams : [];
+  if (streams.length === 0) {
+    const downloadUrl = `https://movieboxonline.net/wefeed-h5api-bff/subject/download?subjectId=${encodeURIComponent(detail.subjectId)}&se=${se}&ep=${ep}&detailPath=${encodeURIComponent(trackPath)}`;
+    try {
+      payload = await fetchJson(downloadUrl, playReferer);
+      streams = Array.isArray(payload.data?.downloads) ? payload.data.downloads : [];
+    } catch {
+      streams = [];
+    }
+  }
   return streams.map((s: any) => ({
     resolution: Number.parseInt(asString(s.resolutions || s.resolution)) || 0,
     url: typeof s.url === "string" && s.url.startsWith("https://") ? s.url : "",
