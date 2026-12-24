@@ -33,7 +33,8 @@ function aoneroomHeaders(token = "") {
 
 async function getAoneroomGuestToken() {
   if (aoneroomGuestToken && Date.now() - aoneroomTokenAt < 20 * 60 * 1000) return aoneroomGuestToken;
-  const response = await fetch(AONEROOM_API + "/home?host=movieboxonline.net", { headers: aoneroomHeaders(), cf: { cacheTtl: 0 } });
+  const response = await fetch(AONEROOM_API + "/home?host=movieboxonline.net", { headers: { "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36", "referer": AONEROOM_SITE + "/" }, cf: { cacheTtl: 0 } });
+  if (!response.ok) throw new Error("Aoneroom guest-token request HTTP " + response.status);
   const raw = response.headers.get("x-user");
   if (raw) {
     try {
