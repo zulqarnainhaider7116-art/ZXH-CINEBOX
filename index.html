@@ -364,10 +364,6 @@
       <div class="grid lg:grid-cols-12 gap-6 lg:gap-7 items-start">
         <!-- Left: Player + Source Selector -->
         <div class="lg:col-span-8 space-y-5">
-          <div class="flex items-center gap-2">
-            <button id="watchModeBtn" type="button" class="clay-pill-active rounded-full px-5 py-2.5 text-sm font-bold">▶ Watch</button>
-            <button id="trailerModeBtn" type="button" class="clay-pill rounded-full px-5 py-2.5 text-sm font-bold text-muted">▷ Trailer</button>
-          </div>
           <div class="clay-surface rounded-[30px] p-3 sm:p-4">
             <div id="playerStage" class="relative overflow-hidden rounded-[22px] aspect-[16/9] bg-slate-200 flex items-center justify-center">
               <div class="skeleton w-full h-full"></div>
@@ -836,7 +832,11 @@
             <div class="flex flex-wrap items-center gap-3 mt-5">
               <button id="heroWatchBtn" type="button" class="clay-btn-primary rounded-full px-6 sm:px-7 py-3 text-sm sm:text-base font-bold inline-flex items-center gap-2">
                 <i data-lucide="play" class="w-4 h-4 fill-white"></i>
-                Watch Trailer
+                Watch
+              </button>
+              <button id="heroTrailerBtn" type="button" class="bg-white/90 hover:bg-white text-ink rounded-full px-5 py-3 text-sm sm:text-base font-semibold inline-flex items-center gap-2 transition-colors shadow-md">
+                <i data-lucide="clapperboard" class="w-4 h-4 text-coral"></i>
+                Trailer
               </button>
               <button id="heroSaveBtn" type="button" class="bg-white/90 hover:bg-white text-ink rounded-full px-5 py-3 text-sm sm:text-base font-semibold inline-flex items-center gap-2 transition-colors shadow-md">
                 <i data-lucide="${saved ? 'bookmark-check' : 'bookmark-plus'}" class="w-4 h-4 text-coral"></i>
@@ -847,7 +847,8 @@
         </div>
       `;
 
-      document.getElementById('heroWatchBtn').addEventListener('click', () => openDetails(item));
+      document.getElementById('heroWatchBtn').addEventListener('click', () => openDetails(item, 'watch'));
+      document.getElementById('heroTrailerBtn').addEventListener('click', () => openDetails(item, 'trailer'));
       document.getElementById('heroSaveBtn').addEventListener('click', () => toggleSave(item));
       lucide.createIcons();
     }
@@ -1258,9 +1259,6 @@
       lucide.createIcons();
     }
 
-    document.getElementById('watchModeBtn').addEventListener('click', () => setPlayerMode('watch'));
-    document.getElementById('trailerModeBtn').addEventListener('click', () => setPlayerMode('trailer'));
-
     function updateSourceCatButtons() {
       document.querySelectorAll('.src-cat-btn').forEach(btn => {
         const active = btn.dataset.scat === playerState.sourceCat;
@@ -1392,8 +1390,6 @@
 
     function setPlayerMode(mode) {
       playerState.playMode = mode === 'trailer' ? 'trailer' : 'watch';
-      const watchBtn = document.getElementById('watchModeBtn');
-      const trailerBtn = document.getElementById('trailerModeBtn');
       const serverPanel = document.getElementById('streamServersPanel');
       const trailerList = document.getElementById('trailerList');
       const stage = document.getElementById('playerStage');
@@ -1402,10 +1398,6 @@
       const audioBadge = document.getElementById('playerAudioBadge');
       const isTrailer = playerState.playMode === 'trailer';
 
-      watchBtn.classList.toggle('clay-pill-active', !isTrailer);
-      watchBtn.classList.toggle('text-muted', isTrailer);
-      trailerBtn.classList.toggle('clay-pill-active', isTrailer);
-      trailerBtn.classList.toggle('text-muted', !isTrailer);
       serverPanel.classList.toggle('hidden', isTrailer);
       trailerList.classList.toggle('hidden', !isTrailer);
 
@@ -1771,7 +1763,7 @@
       }
     }
 
-    async function openDetails(item) {
+    async function openDetails(item, startMode = 'watch') {
       const mType = detectMediaType(item);
       playerState.returnView = activeCollection ? 'collection' : 'home';
       playerState.item = { ...item, media_type: mType };
@@ -1787,8 +1779,6 @@
       document.getElementById('trailerList').innerHTML = '';
       document.getElementById('streamServersPanel').classList.remove('hidden');
       playerState.playMode = 'watch';
-      document.getElementById('watchModeBtn').classList.add('clay-pill-active');
-      document.getElementById('trailerModeBtn').classList.remove('clay-pill-active');
       document.getElementById('playerInfoCard').innerHTML = `<div class="skeleton h-6 w-1/2 rounded-full"></div><div class="skeleton h-4 w-full rounded-full"></div>`;
       document.getElementById('playerSidebar').innerHTML = `<div class="clay-surface rounded-[28px] p-5"><div class="skeleton h-64 rounded-2xl"></div></div>`;
       document.getElementById('similarSection').classList.add('hidden');
@@ -1816,8 +1806,7 @@
         renderPlayerSidebar(fullItem);
 
         const firstSource = playerState.sources[0];
-        setPlayerMode('watch');
-        selectPlayerSource(firstSource ? firstSource.id : null);
+        setPlayerMode(startMode === 'trailer' ? 'trailer' : 'watch');
         loadSimilarTitles(fullItem.id, mType);
       } catch (err) {
         document.getElementById('playerInfoCard').innerHTML = `<p class="text-sm text-coral">Could not load details (${escapeHtml(err.message)}).</p>`;
