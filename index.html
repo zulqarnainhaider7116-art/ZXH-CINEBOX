@@ -364,6 +364,10 @@
       <div class="grid lg:grid-cols-12 gap-6 lg:gap-7 items-start">
         <!-- Left: Player + Source Selector -->
         <div class="lg:col-span-8 space-y-5">
+          <div class="flex items-center gap-2">
+            <button id="watchModeBtn" type="button" class="clay-pill-active rounded-full px-5 py-2.5 text-sm font-bold">▶ Watch</button>
+            <button id="trailerModeBtn" type="button" class="clay-pill rounded-full px-5 py-2.5 text-sm font-bold text-muted">▷ Trailer</button>
+          </div>
           <div class="clay-surface rounded-[30px] p-3 sm:p-4">
             <div id="playerStage" class="relative overflow-hidden rounded-[22px] aspect-[16/9] bg-slate-200 flex items-center justify-center">
               <div class="skeleton w-full h-full"></div>
@@ -378,17 +382,10 @@
             </div>
           </div>
 
-          <section class="clay-surface rounded-[28px] p-4 sm:p-5 space-y-3">
-            <div class="flex items-center justify-between gap-3">
-              <div><h3 class="font-display font-bold text-base sm:text-lg text-ink">Watch Trailer</h3><p class="text-xs text-muted mt-0.5">Official trailers are separate from streaming servers.</p></div>
-              <span class="clay-inset rounded-full px-3 py-1 text-[10px] font-bold text-slateBlue">TRAILERS</span>
-            </div>
-            <div id="trailerStage" class="relative overflow-hidden rounded-[20px] aspect-[16/9] bg-slate-200 flex items-center justify-center"><p class="text-sm text-muted">Loading trailers…</p></div>
-            <div id="trailerList" class="flex gap-2 overflow-x-auto max-w-full pb-1 no-scrollbar"></div>
-          </section>
+          <div id="trailerList" class="hidden flex gap-2 overflow-x-auto max-w-full pb-1 no-scrollbar"></div>
 
           <!-- Independent Streaming Server Selector -->
-          <div class="clay-surface rounded-[28px] p-4 sm:p-5 space-y-4 min-w-0">
+          <div id="streamServersPanel" class="clay-surface rounded-[28px] p-4 sm:p-5 space-y-4 min-w-0">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 class="font-display font-bold text-base sm:text-lg text-ink">Streaming Servers</h3>
@@ -1246,6 +1243,7 @@
       sources: [],
       trailers: [],
       activeTrailerId: null,
+      playMode: 'watch',
       activeSourceId: null,
       sourceCat: 'all',
       failedSourceIds: new Set(),
@@ -1259,6 +1257,9 @@
       btn.innerHTML = `<i data-lucide="${saved ? 'bookmark-check' : 'bookmark-plus'}" class="w-4 h-4"></i><span>${saved ? 'In My List' : 'My List'}</span>`;
       lucide.createIcons();
     }
+
+    document.getElementById('watchModeBtn').addEventListener('click', () => setPlayerMode('watch'));
+    document.getElementById('trailerModeBtn').addEventListener('click', () => setPlayerMode('trailer'));
 
     function updateSourceCatButtons() {
       document.querySelectorAll('.src-cat-btn').forEach(btn => {
@@ -1357,16 +1358,93 @@
       return list;
     }
 
+    let trailerApiPromise = null;
+    function ensureYouTubeIframeApi() {
+      if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+      if (trailerApiPromise) return trailerApiPromise;
+      trailerApiPromise = new Promise(resolve => {
+        const previousReady = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => {
+          if (typeof previousReady === 'function') previousReady();
+          resolve(window.YT);
+        };
+        if (!document.querySelector('script[data-zxh-youtube-api]')) {
+          const script = document.createElement('script');
+          script.src = 'https://www.youtube.com/iframe_api';
+          script.async = true;
+          script.dataset.zxhYoutubeApi = '1';
+          document.head.appendChild(script);
+        }
+      });
+      return trailerApiPromise;
+    }
+
     function renderTrailerPanel() {
-      const stage = document.getElementById('trailerStage');
       const list = document.getElementById('trailerList');
       const trailers = playerState.trailers || [];
-      if (!trailers.length) { stage.innerHTML = '<div class="w-full h-full flex items-center justify-center p-5 text-sm text-muted">No official trailer available for this title.</div>'; list.innerHTML = ''; return; }
-      const selected = trailers.find(v => v.key === playerState.activeTrailerId) || trailers[0];
-      stage.innerHTML = '<iframe class="w-full h-full absolute inset-0" src="https://www.youtube.com/embed/' + encodeURIComponent(selected.key) + '?rel=0&playsinline=1" title="' + escapeHtml(selected.name || 'Official trailer') + '" frameborder="0" allow="accelerometer; autoplay; encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe>';
-      list.innerHTML = trailers.map(v => '<button type="button" data-trailer-key="' + escapeHtml(v.key) + '" class="trailer-pick shrink-0 max-w-[230px] text-left rounded-full px-3.5 py-2 text-xs font-semibold ' + (v.key === selected.key ? 'clay-pill-active' : 'clay-inset text-muted') + '">' + escapeHtml(v.name || v.type || 'Trailer') + '</button>').join('');
-      list.querySelectorAll('.trailer-pick').forEach(btn => btn.addEventListener('click', () => { playerState.activeTrailerId = btn.dataset.trailerKey; renderTrailerPanel(); }));
+      list.innerHTML = trailers.map(v => '<button type="button" data-trailer-key="' + escapeHtml(v.key) + '" class="trailer-pick shrink-0 max-w-[230px] text-left rounded-full px-3.5 py-2 text-xs font-semibold ' + (v.key === playerState.activeTrailerId ? 'clay-pill-active' : 'clay-inset text-muted') + '">' + escapeHtml(v.name || v.type || 'Trailer') + '</button>').join('');
+      list.querySelectorAll('.trailer-pick').forEach(btn => btn.addEventListener('click', () => {
+        playerState.activeTrailerId = btn.dataset.trailerKey;
+        renderTrailerPanel();
+        if (playerState.playMode === 'trailer') setPlayerMode('trailer');
+      }));
     }
+
+    function setPlayerMode(mode) {
+      playerState.playMode = mode === 'trailer' ? 'trailer' : 'watch';
+      const watchBtn = document.getElementById('watchModeBtn');
+      const trailerBtn = document.getElementById('trailerModeBtn');
+      const serverPanel = document.getElementById('streamServersPanel');
+      const trailerList = document.getElementById('trailerList');
+      const stage = document.getElementById('playerStage');
+      const nowPlaying = document.getElementById('playerNowPlaying');
+      const sourceMeta = document.getElementById('playerSourceMeta');
+      const audioBadge = document.getElementById('playerAudioBadge');
+      const isTrailer = playerState.playMode === 'trailer';
+
+      watchBtn.classList.toggle('clay-pill-active', !isTrailer);
+      watchBtn.classList.toggle('text-muted', isTrailer);
+      trailerBtn.classList.toggle('clay-pill-active', isTrailer);
+      trailerBtn.classList.toggle('text-muted', !isTrailer);
+      serverPanel.classList.toggle('hidden', isTrailer);
+      trailerList.classList.toggle('hidden', !isTrailer);
+
+      if (!isTrailer) {
+        selectPlayerSource(playerState.activeSourceId || (playerState.sources[0] && playerState.sources[0].id) || null);
+        return;
+      }
+
+      const selected = playerState.trailers.find(v => v.key === playerState.activeTrailerId) || playerState.trailers[0];
+      if (!selected) {
+        stage.innerHTML = '<div class="absolute inset-0 flex items-center justify-center p-5 text-center text-sm text-white bg-slate-950">No official trailer available for this title.</div>';
+        nowPlaying.textContent = getTitle(playerState.item || {});
+        sourceMeta.textContent = 'Official trailer unavailable';
+        audioBadge.textContent = 'Trailer';
+        return;
+      }
+
+      const originParam = location.origin && location.origin !== 'null' && location.protocol.startsWith('http')
+        ? '&origin=' + encodeURIComponent(location.origin) : '';
+      const trailerUrl = 'https://www.youtube.com/embed/' + encodeURIComponent(selected.key) + '?autoplay=1&playsinline=1&fs=0&rel=0&enablejsapi=1' + originParam;
+      stage.innerHTML = '<iframe id="zxhTrailerPlayer" class="absolute inset-0 w-full h-full border-0" src="' + trailerUrl + '" title="' + escapeHtml(selected.name || 'Official trailer') + '" loading="eager" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture"></iframe>';
+      nowPlaying.textContent = getTitle(playerState.item || {});
+      sourceMeta.textContent = 'Official Trailer · ' + (selected.name || 'YouTube');
+      audioBadge.textContent = 'Trailer';
+
+      ensureYouTubeIframeApi().then(YT => {
+        if (!YT || playerState.playMode !== 'trailer' || !document.getElementById('zxhTrailerPlayer')) return;
+        try {
+          new YT.Player('zxhTrailerPlayer', {
+            events: {
+              onStateChange: event => {
+                if (event.data === 0 && playerState.playMode === 'trailer') setPlayerMode('watch');
+              }
+            }
+          });
+        } catch (_) {}
+      }).catch(() => {});
+    }
+
     function renderSourceList() {
       const wrap = document.getElementById('sourceList');
       const notice = document.getElementById('hindiNotice');
@@ -1706,8 +1784,11 @@
       document.getElementById('collectionPageView').classList.add('hidden');
       document.getElementById('playerPageView').classList.remove('hidden');
       document.getElementById('playerStage').innerHTML = `<div class="skeleton w-full h-full"></div>`;
-      document.getElementById('trailerStage').innerHTML = '<p class="text-sm text-muted">Loading trailers…</p>';
       document.getElementById('trailerList').innerHTML = '';
+      document.getElementById('streamServersPanel').classList.remove('hidden');
+      playerState.playMode = 'watch';
+      document.getElementById('watchModeBtn').classList.add('clay-pill-active');
+      document.getElementById('trailerModeBtn').classList.remove('clay-pill-active');
       document.getElementById('playerInfoCard').innerHTML = `<div class="skeleton h-6 w-1/2 rounded-full"></div><div class="skeleton h-4 w-full rounded-full"></div>`;
       document.getElementById('playerSidebar').innerHTML = `<div class="clay-surface rounded-[28px] p-5"><div class="skeleton h-64 rounded-2xl"></div></div>`;
       document.getElementById('similarSection').classList.add('hidden');
@@ -1727,6 +1808,7 @@
           return rank(b) - rank(a);
         }).slice(0, 8);
         playerState.activeTrailerId = playerState.trailers[0]?.key || null;
+        playerState.playMode = 'watch';
         renderTrailerPanel();
         playerState.sources = buildOfficialSources(fullItem);
         updatePlayerSaveBtn();
@@ -1734,6 +1816,7 @@
         renderPlayerSidebar(fullItem);
 
         const firstSource = playerState.sources[0];
+        setPlayerMode('watch');
         selectPlayerSource(firstSource ? firstSource.id : null);
         loadSimilarTitles(fullItem.id, mType);
       } catch (err) {
@@ -1743,6 +1826,7 @@
 
     function closePlayerPage() {
       document.getElementById('playerStage').innerHTML = ''; // stop playback cleanly
+      playerState.playMode = 'watch';
       document.getElementById('playerPageView').classList.add('hidden');
       if (playerState.returnView === 'collection' && activeCollection) {
         document.getElementById('collectionPageView').classList.remove('hidden');
