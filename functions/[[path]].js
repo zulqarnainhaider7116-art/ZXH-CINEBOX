@@ -114,7 +114,7 @@ export async function onRequest({ request }) {
   const upstream = await fetch(new Request(target, request));
   if (upstream.headers.get("content-type")?.includes("text/html")) {
     const html = await upstream.text();
-    const inject = '<script>(()=>{const add=()=>document.querySelectorAll("header nav, .dropdown nav").forEach(n=>{if(!n.querySelector('a[href="/aoneroom"]')){const a=document.createElement("a");a.href="/aoneroom";a.textContent="Aoneroom";n.appendChild(a)}});if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",add);else add()})();</script>';
+    const inject = `<script>(()=>{const add=()=>document.querySelectorAll("header nav, .dropdown nav").forEach(n=>{if(!n.querySelector('a[href="/aoneroom"]')){const a=document.createElement("a");a.href="/aoneroom";a.textContent="Aoneroom";n.appendChild(a)}});if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",add);else add()})();</script>`;
     return new Response(html.replace("</body>", inject + "</body>"), { status: upstream.status, statusText: upstream.statusText, headers: upstream.headers });
   }
   return upstream;
