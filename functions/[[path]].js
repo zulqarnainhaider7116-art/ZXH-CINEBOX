@@ -13,16 +13,62 @@ function safe(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
-async function aoneroomFetch(path) {
-  const response = await fetch(AONEROOM_API + path, {
-    headers: {
-      "accept": "application/json",
-      "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125 Safari/537.36",
-      "x-client-info": '{"timezone":"Asia/Karachi"}',
-      "origin": AONEROOM_SITE,
-      "referer": AONEROOM_SITE + "/"
-    }
-  });
+let aoneroomGuestToken = "";
+let aoneroomTokenAt = 0;
+
+function aoneroomHeaders(token = "") {
+  return {
+    "accept": "application/json",
+    "content-type": "application/json",
+    "user-agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36",
+    "x-client-info": '{"timezone":"Asia/Karachi"}',
+    "x-request-lang": "en",
+    "x-vip-restrict": "1",
+    "x-no-high-risk-restrict": "0",
+    "origin": AONEROOM_SITE,
+    "referer": AONEROOM_SITE + "/",
+    ...(token ? { "authorization": "Bearer " + token } : {})
+  };
+}
+
+async function getAoneroomGuestToken() {
+  if (aoneroomGuestToken && Date.now() - aoneroomTokenAt < 20 * 60 * 1000) return aoneroomGuestToken;
+  const response = await fetch(AONEROOM_API + "/home?host=movieboxonline.net", { headers: aoneroomHeaders(), cf: { cacheTtl: 0 } });
+  const raw = response.headers.get("x-user");
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed?.token) {
+        aoneroomGuestToken = parsed.token;
+        aoneroomTokenAt = Date.now();
+        return aoneroomGuestToken;
+      }
+    } catch {}
+  }
+  const cookie = response.headers.get("set-cookie") || "";
+  const match = cookie.match(/(?:^|[,; ]+)token=([^;]+)/);
+  if (match) {
+    aoneroomGuestToken = match[1];
+    aoneroomTokenAt = Date.now();
+    return aoneroomGuestToken;
+  }
+  throw new Error("Aoneroom guest token unavailable (HTTP " + response.status + ")");
+}
+
+async function aoneroomFetch(path, retry = true) {
+  const token = await getAoneroomGuestToken();
+  const separator = path.includes("?") ? "&" : "?";
+  const url = AONEROOM_API + path + separator + "host=movieboxonline.net";
+  const response = await fetch(url, { headers: aoneroomHeaders(token), cf: { cacheTtl: 0 } });
+  if (response.status === 401 && retry) {
+    aoneroomGuestToken = "";
+    aoneroomTokenAt = 0;
+    return aoneroomFetch(path, false);
+  }
+  if (response.status === 429) {
+    const wait = response.headers.get("retry-after") || "";
+    throw new Error("Aoneroom rate-limited requests (HTTP 429)" + (wait ? "; retry after " + wait + " seconds" : ""));
+  }
   if (!response.ok) throw new Error("Aoneroom upstream HTTP " + response.status);
   const payload = await response.json();
   if (!payload || payload.code !== 0) throw new Error(payload?.message || "Aoneroom catalogue unavailable");
