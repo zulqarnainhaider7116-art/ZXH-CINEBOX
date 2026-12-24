@@ -388,8 +388,6 @@
             </div>
           </div>
 
-          <div id="trailerList" class="hidden flex min-w-0 w-full max-w-full gap-2 overflow-x-auto overflow-y-hidden pb-1 no-scrollbar" style="-webkit-overflow-scrolling:touch;touch-action:pan-x"></div>
-
           <!-- Independent Streaming Server Selector -->
           <div id="streamServersPanel" class="clay-surface rounded-[28px] p-4 sm:p-5 space-y-4 min-w-0 w-full max-w-full overflow-hidden">
             <div class="flex items-center justify-between gap-3">
@@ -1369,21 +1367,9 @@
       return trailerApiPromise;
     }
 
-    function renderTrailerPanel() {
-      const list = document.getElementById('trailerList');
-      const trailers = playerState.trailers || [];
-      list.innerHTML = trailers.map(v => '<button type="button" data-trailer-key="' + escapeHtml(v.key) + '" class="trailer-pick shrink-0 max-w-[230px] text-left rounded-full px-3.5 py-2 text-xs font-semibold ' + (v.key === playerState.activeTrailerId ? 'clay-pill-active' : 'clay-inset text-muted') + '">' + escapeHtml(v.name || v.type || 'Trailer') + '</button>').join('');
-      list.querySelectorAll('.trailer-pick').forEach(btn => btn.addEventListener('click', () => {
-        playerState.activeTrailerId = btn.dataset.trailerKey;
-        renderTrailerPanel();
-        if (playerState.playMode === 'trailer') setPlayerMode('trailer');
-      }));
-    }
-
     function setPlayerMode(mode) {
       playerState.playMode = mode === 'trailer' ? 'trailer' : 'watch';
       const serverPanel = document.getElementById('streamServersPanel');
-      const trailerList = document.getElementById('trailerList');
       const stage = document.getElementById('playerStage');
       const nowPlaying = document.getElementById('playerNowPlaying');
       const sourceMeta = document.getElementById('playerSourceMeta');
@@ -1391,7 +1377,6 @@
       const isTrailer = playerState.playMode === 'trailer';
 
       serverPanel.classList.toggle('hidden', isTrailer);
-      trailerList.classList.toggle('hidden', !isTrailer);
 
       if (!isTrailer) {
         selectPlayerSource(playerState.activeSourceId || (playerState.sources[0] && playerState.sources[0].id) || null);
@@ -1755,7 +1740,6 @@
         }).slice(0, 8);
         playerState.activeTrailerId = playerState.trailers[0]?.key || null;
         playerState.playMode = 'watch';
-        renderTrailerPanel();
         playerState.sources = buildOfficialSources(fullItem);
         updatePlayerSaveBtn();
         renderPlayerInfo(fullItem);
