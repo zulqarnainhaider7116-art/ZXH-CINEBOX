@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
   try {
     const headers = new Headers({
       Accept: request.headers.get("accept") || "*/*",
-      Referer: "https://movieboxonline.net/",
+      Referer: "https://movibox.xyz/",
       "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/152.0.0.0 Safari/537.36",
     });
     const range = request.headers.get("range");
