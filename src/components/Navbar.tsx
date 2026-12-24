@@ -1,3 +1,20 @@
 "use client";
-import Link from "next/link";import {usePathname,useRouter} from "next/navigation";import {useState} from "react";import {useSaved} from "@/components/WatchlistProvider";import styles from "./Navbar.module.css";
-export default function Navbar(){const path=usePathname();const router=useRouter();const {count}=useSaved();const [query,setQuery]=useState("");return <header className={styles.nav}><Link href="/" className={styles.brand}><span className={styles.logo}>C</span><span>Cine<span>Box</span></span></Link><nav className={styles.links}><Link className={path==="/"?styles.active:""} href="/">Home</Link><Link href="/collection/hollywood">Movies</Link><Link href="/collection/korean">Series</Link><Link href="/collection/anime">Anime</Link></nav><form className={styles.search} onSubmit={e=>{e.preventDefault();if(query.trim())router.push(`/search?q=${encodeURIComponent(query.trim())}`);}}><span>⌕</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search movies & series" aria-label="Search movies and series"/></form><Link className={styles.myList} href="/watchlist">♡ My List <b>{count}</b></Link></header>}
+import Link from "next/link";
+import {usePathname,useRouter} from "next/navigation";
+import {useState} from "react";
+import {useSaved} from "@/components/WatchlistProvider";
+import styles from "./Navbar.module.css";
+const navItems=[{label:"Home",href:"/"},{label:"Movies",href:"/collection/hollywood"},{label:"Series",href:"/collection/korean"},{label:"Anime",href:"/collection/anime"}];
+export default function Navbar(){
+ const path=usePathname();const router=useRouter();const {count}=useSaved();const [query,setQuery]=useState("");const [menu,setMenu]=useState(false);
+ const submit=(e:React.FormEvent)=>{e.preventDefault();if(query.trim()){router.push(`/search?q=${encodeURIComponent(query.trim())}`);setMenu(false);}};
+ const search=(mobile=false)=><form className={mobile?styles.mobileSearch:styles.search} onSubmit={submit}><span aria-hidden="true">⌕</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search movies & series" aria-label="Search movies and series"/>{query&&<button type="button" aria-label="Clear search" onClick={()=>setQuery("")}>×</button>}</form>;
+ return <header className={styles.wrap}>
+  <div className={styles.nav}>
+   <Link href="/" className={styles.brand}><span className={styles.logo}>▶</span><span>Cine<span>Box</span></span></Link>
+   <nav className={styles.links}>{navItems.map(item=><Link key={item.href} className={path===item.href||(item.href!=="/"&&path.startsWith(item.href))?styles.active:""} href={item.href}>{item.label}</Link>)}</nav>
+   <div className={styles.actions}>{search()}<Link className={styles.myList} href="/watchlist"><span className={styles.bookmark}>▮</span><span className={styles.listLabel}>My List</span><b>{count}</b></Link><button className={styles.menuButton} aria-label="Toggle navigation menu" aria-expanded={menu} onClick={()=>setMenu(v=>!v)}>{menu?"×":"☰"}</button></div>
+  </div>
+  {menu&&<div className={styles.dropdown}>{search(true)}<nav>{navItems.map(item=><Link key={item.href} className={path===item.href?styles.active:""} href={item.href} onClick={()=>setMenu(false)}>{item.label}</Link>)}</nav></div>}
+ </header>;
+}
