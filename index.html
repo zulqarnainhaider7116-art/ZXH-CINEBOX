@@ -375,7 +375,7 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 class="font-display font-bold text-base sm:text-lg text-ink">Sources &amp; Audio</h3>
-                <p class="text-xs text-muted mt-0.5">Verified from TMDB metadata — Hindi badge only shows when confirmed.</p>
+                <p class="text-xs text-muted mt-0.5">Official videos and external embeds. Hindi audio is labelled only when verified.</p>
               </div>
               <div class="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar">
                 <button type="button" data-scat="all" class="src-cat-btn clay-pill clay-pill-active rounded-full px-3.5 py-1.5 text-xs font-semibold shrink-0">All Sources</button>
@@ -387,7 +387,7 @@
 
             <div id="hindiNotice" class="hidden clay-inset rounded-2xl px-4 py-2.5 text-xs font-medium text-muted flex items-center gap-2">
               <i data-lucide="info" class="w-4 h-4 text-coral shrink-0"></i>
-              <span>Verified Hindi audio source is not available for this title on TMDB. Showing original available audio instead.</span>
+              <span>No source has verified Hindi audio metadata for this title. External players may offer audio tracks; check their Audio menu.</span>
             </div>
 
             <div id="sourceList" class="grid sm:grid-cols-2 gap-3"></div>
@@ -1284,6 +1284,64 @@
         });
       });
 
+      // External provider embeds. These providers do not expose reliable audio metadata here,
+      // so their language is deliberately marked UNVERIFIED (never claim Hindi automatically).
+      const tmdbId = encodeURIComponent(String(details.id));
+      const externalProviders = [
+        {
+          id: 'vidrift',
+          name: 'VidRift',
+          movie: `https://embed.vidrift.net/embed/movie/${tmdbId}`,
+          tv: `https://embed.vidrift.net/embed/tv/${tmdbId}/${playerState.season}/${playerState.episode}`
+        },
+        {
+          id: 'vidzee',
+          name: 'VidZee',
+          movie: `https://player.vidzee.wtf/embed/movie/${tmdbId}`,
+          tv: `https://player.vidzee.wtf/embed/tv/${tmdbId}/${playerState.season}/${playerState.episode}`
+        },
+        {
+          id: 'vidnest',
+          name: 'VidNest',
+          movie: `https://vidnest.fun/movie/${tmdbId}`,
+          tv: `https://vidnest.fun/tv/${tmdbId}/${playerState.season}/${playerState.episode}`
+        },
+        {
+          id: 'vidlink',
+          name: 'VidLink',
+          movie: `https://vidlink.pro/movie/${tmdbId}`,
+          tv: `https://vidlink.pro/tv/${tmdbId}/${playerState.season}/${playerState.episode}`
+        },
+        {
+          id: 'vidrock',
+          name: 'VidRock',
+          movie: `https://vidrock.net/embed/movie/${tmdbId}`,
+          tv: `https://vidrock.net/embed/tv/${tmdbId}/${playerState.season}/${playerState.episode}`
+        },
+        {
+          id: 'cinesrc',
+          name: 'CineSrc',
+          movie: `https://cinesrc.st/embed/movie/${tmdbId}`,
+          tv: `https://cinesrc.st/embed/tv/${tmdbId}?s=${playerState.season}&e=${playerState.episode}`
+        }
+      ];
+
+      externalProviders.forEach(provider => {
+        const url = playerState.mediaType === 'tv' ? provider.tv : provider.movie;
+        list.push({
+          id: `embed-${provider.id}`,
+          name: provider.name,
+          provider: 'External Embed · Audio unverified',
+          type: 'embed',
+          url,
+          langCode: 'und',
+          langLabel: 'Language unverified',
+          isHindiVerified: false,
+          isMulti: false,
+          status: 'unverified'
+        });
+      });
+
       // Merge any developer-configured authorized self-hosted sources matching this TMDB id
       AUTHORIZED_CUSTOM_SOURCES
         .filter(src => String(src.tmdbId) === String(details.id) && src.mediaType === playerState.mediaType && src.url)
@@ -1388,6 +1446,33 @@
 
       audioBadge.textContent = `Audio: ${src.langLabel}`;
       sourceMeta.textContent = `${src.provider} · ${src.name}`;
+
+      if (src.type === 'embed') {
+        const safeUrl = /^https:\/\/[a-z0-9.-]+(?::\d+)?\//i.test(src.url) ? src.url : '';
+        if (!safeUrl) {
+          handleSourceFailure(src.id);
+          return;
+        }
+        stage.innerHTML = `
+          <iframe
+            id="activePlayerIframe"
+            class="w-full h-full rounded-[22px] bg-black"
+            src="${escapeHtml(safeUrl)}"
+            title="${escapeHtml(src.name)}"
+            loading="eager"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowfullscreen
+          ></iframe>
+          <div class="absolute bottom-3 left-3 right-3 flex justify-between gap-2 pointer-events-none">
+            <span class="rounded-full bg-black/70 text-white px-3 py-1.5 text-[10px]">Audio language not verified</span>
+            <button id="openExternalPlayer" type="button" class="pointer-events-auto rounded-full bg-white/95 text-ink px-3 py-1.5 text-[10px] font-bold">Open player</button>
+          </div>
+        `;
+        const openBtn = document.getElementById('openExternalPlayer');
+        if (openBtn) openBtn.addEventListener('click', () => window.open(safeUrl, '_blank', 'noopener,noreferrer'));
+        return;
+      }
 
       if (src.type === 'mp4') {
         stage.innerHTML = `
