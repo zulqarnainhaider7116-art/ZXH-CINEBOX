@@ -1,5 +1,8 @@
 name: ZXH CINEBOX Native Android Verification
 on:
+  push:
+    branches:
+      - android/cinebox-apk
   workflow_dispatch:
     inputs:
       build_apk:
@@ -24,13 +27,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Compile, lint, run unit tests and validate release R8 (no APK)
+      - name: Compile, lint, unit tests and verify R8 (no APK)
         run: gradle lint test minifyReleaseWithR8
       - name: Build obfuscated release APK
-        if: inputs.build_apk == true
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
         run: gradle assembleRelease
       - name: Upload release APK
-        if: inputs.build_apk == true
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
         uses: actions/upload-artifact@v4
         with:
           name: ZXH-CINEBOX-NATIVE-RELEASE
