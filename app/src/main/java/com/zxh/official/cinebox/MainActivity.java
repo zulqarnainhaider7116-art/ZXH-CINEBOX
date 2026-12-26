@@ -84,6 +84,14 @@ public class MainActivity extends Activity {
         default:return "https://vidlink.pro/"+mediaPath;
       }
     }
+    // Call only with an authorized, direct HTTPS MP4 or HLS URL (never a provider HTML page).
+    private void openNativePlayer(String directUrl,String title){
+      if(directUrl==null||!directUrl.startsWith("https://")){Toast.makeText(this,"A secure direct stream URL is required",Toast.LENGTH_SHORT).show();return;}
+      Intent intent=new Intent(this,NativePlayerActivity.class);
+      intent.putExtra(NativePlayerActivity.EXTRA_URL,directUrl);
+      intent.putExtra(NativePlayerActivity.EXTRA_TITLE,title);
+      startActivity(intent);
+    }
     private void openProvider(int index){
       String url=providerUrl(index);if(url==null)return;
       Uri uri=Uri.parse(url);
