@@ -25,6 +25,8 @@ public final class NativePlayerActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        String playerTitle = getIntent().getStringExtra(EXTRA_TITLE);
+        if (playerTitle != null && !playerTitle.trim().isEmpty()) setTitle(playerTitle);
         String raw = getIntent().getStringExtra(EXTRA_URL);
         if (raw == null) { showMessage("No direct media stream was supplied."); return; }
         mediaUri = Uri.parse(raw);
