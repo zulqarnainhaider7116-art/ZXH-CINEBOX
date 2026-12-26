@@ -1,9 +1,2 @@
-# Preserve Android framework entry points and serialization metadata.
+# Keep runtime-visible metadata used by AndroidX and library annotations.
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
--keep class com.zxh.official.cinebox.MainActivity { *; }
--keep class androidx.media3.** { *; }
--dontwarn androidx.media3.**
--dontwarn okhttp3.**
--dontwarn okio.**
--dontwarn javax.annotation.**
--keep class com.bumptech.glide.** { *; }
