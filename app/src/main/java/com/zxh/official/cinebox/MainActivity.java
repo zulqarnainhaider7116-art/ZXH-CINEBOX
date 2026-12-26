@@ -29,10 +29,7 @@ public class MainActivity extends Activity {
     private String currentType="movie";
     private int season=1, episode=1;
     private final String[] providers={"Vidly","VidZee","VidRock","VidNest","CineSrc","AnyPlay","MultiEmbed","VidSrcMe","AutoEmbed","2Embed","VidBolt","AnyEmbed","VidLink"};
-    private final String[] urls={
-      "https://vidly.pro/","https://player.vidzee.wtf/embed/","https://vidrock.net/embed/","https://vidnest.fun/","https://cinesrc.st/embed/","https://anyplay.stream/embed/","https://multiembed.mov/","https://vidsrcme.su/embed/","https://autoembed.co/","https://www.2embed.cc/","https://vidbolt.pro/","https://anyembed.xyz/embed/","https://vidlink.pro/"
-    };
-
+    
     @Override public void onCreate(Bundle state){super.onCreate(state);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);home();}
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
     private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.DEFAULT,bold?Typeface.BOLD:Typeface.NORMAL);return t;}
@@ -59,11 +56,47 @@ public class MainActivity extends Activity {
       heading(title);TextView overview=text(d.optString("overview","No synopsis available."),14,MUTED,false);content.addView(overview);TextView play=text("CHOOSE SERVER",15,CORAL,true);play.setPadding(0,dp(22),0,dp(8));content.addView(play);
       for(int i=0;i<providers.length;i++){final int ix=i;TextView server=text("SERVER "+(i+1)+"   ·   "+providers[i],14,INK,true);server.setPadding(dp(15),dp(14),dp(15),dp(14));server.setBackground(bg(WHITE,14));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(4),0,dp(4));content.addView(server,p);server.setOnClickListener(v->openProvider(ix));}
       if(currentType.equals("tv"))loadSeasons(d);}
-    private void loadSeasons(JSONObject d){heading("Season & Episodes");JSONArray seasons=d.optJSONArray("seasons");if(seasons==null)return;Spinner spinner=new Spinner(this);ArrayList<String> names=new ArrayList<>();ArrayList<Integer> nums=new ArrayList<>();for(int i=0;i<seasons.length();i++){JSONObject s=seasons.optJSONObject(i);if(s==null)continue;int n=s.optInt("season_number");if(n<0)continue;nums.add(n);names.add(s.optString("name","Season "+n));}ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names);spinner.setAdapter(adapter);content.addView(spinner);spinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){if(pos<nums.size()){season=nums.get(pos);loadEpisodes(d.optInt("id"),season);}}});}
-    private void loadEpisodes(int id,int sn){request("tv/"+id+"/season/"+sn,data->{JSONArray eps=data.optJSONArray("episodes");if(eps!=null)runOnUiThread(()->{heading("Episodes");for(int i=0;i<eps.length();i++){JSONObject ep=eps.optJSONObject(i);if(ep==null)continue;int n=ep.optInt("episode_number");TextView b=text("EP "+n+"  ·  "+ep.optString("name","Episode"),13,INK,true);b.setPadding(dp(14),dp(13),dp(14),dp(13));b.setBackground(bg(WHITE,12));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(3),0,dp(3));content.addView(b,p);b.setOnClickListener(v->{episode=n;Toast.makeText(this,"Episode "+n+" selected",Toast.LENGTH_SHORT).show();});}});});}
-    private void openProvider(int index){if(current==null)return;int id=current.optInt("id");String path=currentType.equals("movie")?"movie/"+id:"tv/"+id+"/"+season+"/"+episode;String u;
-      switch(index){case 0:u="https://vidly.pro/"+path;break;case 1:u="https://player.vidzee.wtf/embed/"+path;break;case 2:u="https://vidrock.net/embed/"+path;break;case 3:u="https://vidnest.fun/"+path;break;case 4:u="https://cinesrc.st/embed/"+path;break;case 5:u="https://anyplay.stream/embed/"+(currentType.equals("movie")?"movie/68ca4cf7203ee8afe6ee44cf/"+id:"tv/68ca4cf7203ee8afe6ee44cf/"+id+"/"+season+"/"+episode);break;case 6:u="https://multiembed.mov/?video_id="+id+"&tmdb=1"+(currentType.equals("tv")?"&s="+season+"&e="+episode:"");break;case 7:u="https://vidsrcme.su/embed/"+path;break;case 8:u="https://autoembed.co/"+(currentType.equals("movie")?"movie/tmdb/"+id:"tv/tmdb/"+id+"-"+season+"-"+episode);break;case 9:u="https://www.2embed.cc/"+(currentType.equals("movie")?"embed/"+id:"embedtv/"+id+"&s="+season+"&e="+episode);break;case 10:u="https://vidbolt.pro/"+path;break;case 11:u="https://anyembed.xyz/embed/tmdb-"+(currentType.equals("movie")?"movie-"+id:"tv-"+id+"-"+season+"-"+episode);break;default:u="https://vidlink.pro/"+path;}
-      try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(u)));}catch(Exception e){Toast.makeText(this,"No browser available",Toast.LENGTH_SHORT).show();}}
+    private void loadSeasons(JSONObject d){heading("Season & Episodes");JSONArray seasons=d.optJSONArray("seasons");if(seasons==null)return;Spinner spinner=new Spinner(this);ArrayList<String> names=new ArrayList<>();ArrayList<Integer> nums=new ArrayList<>();for(int i=0;i<seasons.length();i++){JSONObject s=seasons.optJSONObject(i);if(s==null)continue;int n=s.optInt("season_number");if(n<0)continue;nums.add(n);names.add(s.optString("name","Season "+n));}if(names.isEmpty())return;ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names);spinner.setAdapter(adapter);content.addView(spinner);episodeList=new LinearLayout(this);episodeList.setOrientation(1);content.addView(episodeList);spinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){if(pos<nums.size()){season=nums.get(pos);episode=1;loadEpisodes(d.optInt("id"),season);}}});}
+    private LinearLayout episodeList;
+    private void loadEpisodes(int id,int sn){
+      request("tv/"+id+"/season/"+sn,data->{JSONArray eps=data.optJSONArray("episodes");if(eps!=null)runOnUiThread(()->{
+        if(episodeList==null)return;episodeList.removeAllViews();
+        for(int i=0;i<eps.length();i++){JSONObject ep=eps.optJSONObject(i);if(ep==null)continue;int n=ep.optInt("episode_number");TextView b=text("EP "+n+"  ·  "+ep.optString("name","Episode"),13,INK,true);b.setPadding(dp(14),dp(13),dp(14),dp(13));b.setBackground(bg(WHITE,12));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(3),0,dp(3));episodeList.addView(b,p);b.setOnClickListener(v->{episode=n;for(int j=0;j<episodeList.getChildCount();j++){View item=episodeList.getChildAt(j);item.setBackground(bg(WHITE,12));}b.setBackground(bg(0xFFFFE7E0,12));Toast.makeText(this,"Episode "+n+" selected · choose a server",Toast.LENGTH_SHORT).show();});}
+      });});
+    }
+    private String providerUrl(int index){
+      if(current==null)return null;
+      int id=current.optInt("id");boolean tv="tv".equals(currentType);
+      String mediaPath=tv?"tv/"+id+"/"+season+"/"+episode:"movie/"+id;
+      switch(index){
+        case 0:return "https://vidly.pro/"+mediaPath;
+        case 1:return "https://player.vidzee.wtf/embed/"+mediaPath;
+        case 2:return "https://vidrock.net/embed/"+mediaPath;
+        case 3:return "https://vidnest.fun/"+mediaPath;
+        case 4:return tv?"https://cinesrc.st/embed/tv/"+id+"?s="+season+"&e="+episode:"https://cinesrc.st/embed/movie/"+id;
+        case 5:return "https://anyplay.stream/embed/"+(tv?"tv/68ca4cf7203ee8afe6ee44cf/"+id+"/"+season+"/"+episode:"movie/68ca4cf7203ee8afe6ee44cf/"+id);
+        case 6:return "https://multiembed.mov/?video_id="+id+"&tmdb=1"+(tv?"&s="+season+"&e="+episode:"");
+        case 7:return "https://vidsrcme.su/embed/"+mediaPath;
+        case 8:return "https://autoembed.co/"+(tv?"tv/tmdb/"+id+"-"+season+"-"+episode:"movie/tmdb/"+id);
+        case 9:return "https://www.2embed.cc/"+(tv?"embedtv/"+id+"&s="+season+"&e="+episode:"embed/"+id);
+        case 10:return "https://vidbolt.pro/"+mediaPath;
+        case 11:return "https://anyembed.xyz/embed/tmdb-"+(tv?"tv-"+id+"-"+season+"-"+episode:"movie-"+id);
+        default:return "https://vidlink.pro/"+mediaPath;
+      }
+    }
+    private void openProvider(int index){
+      String url=providerUrl(index);if(url==null)return;
+      Uri uri=Uri.parse(url);
+      if(!"https".equalsIgnoreCase(uri.getScheme())||uri.getHost()==null){Toast.makeText(this,"Invalid provider address",Toast.LENGTH_SHORT).show();return;}
+      new android.app.AlertDialog.Builder(this)
+        .setTitle("External streaming provider")
+        .setMessage("This provider is not part of ZXH CINEBOX. It will open in your browser. Its content, availability and privacy practices are controlled by the provider.")
+        .setNegativeButton("Cancel",null)
+        .setPositiveButton("Continue",(dialog,which)->{
+          try{startActivity(new Intent(Intent.ACTION_VIEW,uri));}
+          catch(Exception e){Toast.makeText(this,"No browser available",Toast.LENGTH_SHORT).show();}
+        }).show();
+    }
     private void request(String path,java.util.function.Consumer<JSONObject> ok){worker.execute(()->{Request r=new Request.Builder().url(API+path.replace(" ","%20")).get().build();try(Response response=http.newCall(r).execute()){if(!response.isSuccessful())throw new Exception("HTTP "+response.code());JSONObject data=new JSONObject(response.body().string());ok.accept(data);}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Connection error: "+e.getMessage(),Toast.LENGTH_LONG).show());}});}
     private void loadImage(String url,ImageView view){worker.execute(()->{try{Request r=new Request.Builder().url(url).build();try(Response res=http.newCall(r).execute()){if(!res.isSuccessful())return;byte[] b=res.body().bytes();android.graphics.Bitmap bm=android.graphics.BitmapFactory.decodeByteArray(b,0,b.length);runOnUiThread(()->view.setImageBitmap(bm));}}catch(Exception ignored){}});}
     @Override public void onBackPressed(){home();}
