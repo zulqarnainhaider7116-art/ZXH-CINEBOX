@@ -1,100 +1,70 @@
 package com.zxh.official.cinebox;
 
 import android.app.Activity;
-import android.app.DownloadManager;
-import android.content.Context;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.Environment;
+import android.view.Gravity;
 import android.view.View;
-import android.view.WindowManager;
-import android.webkit.CookieManager;
-import android.webkit.DownloadListener;
-import android.webkit.WebChromeClient;
-import android.webkit.WebResourceRequest;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
-import android.widget.FrameLayout;
+import android.view.inputmethod.EditorInfo;
+import android.widget.*;
+import org.json.*;
+import java.util.*;
+import java.util.concurrent.*;
+import okhttp3.*;
 
 public class MainActivity extends Activity {
-    private static final String HOME = "https://zxh-cinebox-zxh-official-s-projects.vercel.app";
-    private WebView web;
-    private WebChromeClient chrome;
-    private View customView;
-    private WebChromeClient.CustomViewCallback customCallback;
+    private static final String API = "https://zxh-cinebox-zxh-official-s-projects.vercel.app/api/tmdb/";
+    private static final String IMG = "https://image.tmdb.org/t/p/w500";
+    private static final int BG=0xFFEEF2F7, INK=0xFF26364D, MUTED=0xFF718096, CORAL=0xFFE47259, WHITE=Color.WHITE;
+    private final OkHttpClient http=new OkHttpClient.Builder().callTimeout(20,TimeUnit.SECONDS).build();
+    private final ExecutorService worker=Executors.newFixedThreadPool(3);
+    private LinearLayout root, content, nav;
+    private EditText search;
+    private final ArrayList<JSONObject> results=new ArrayList<>();
+    private JSONObject current;
+    private String currentType="movie";
+    private int season=1, episode=1;
+    private final String[] providers={"Vidly","VidZee","VidRock","VidNest","CineSrc","AnyPlay","MultiEmbed","VidSrcMe","AutoEmbed","2Embed","VidBolt","AnyEmbed","VidLink"};
+    private final String[] urls={
+      "https://vidly.pro/","https://player.vidzee.wtf/embed/","https://vidrock.net/embed/","https://vidnest.fun/","https://cinesrc.st/embed/","https://anyplay.stream/embed/","https://multiembed.mov/","https://vidsrcme.su/embed/","https://autoembed.co/","https://www.2embed.cc/","https://vidbolt.pro/","https://anyembed.xyz/embed/","https://vidlink.pro/"
+    };
 
-    @Override public void onCreate(Bundle state) {
-        super.onCreate(state);
-        getWindow().setStatusBarColor(0xFFEEF2F7);
-        getWindow().setNavigationBarColor(0xFFEEF2F7);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        FrameLayout root = new FrameLayout(this);
-        web = new WebView(this);
-        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
-        setContentView(root);
-
-        WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setDatabaseEnabled(true);
-        s.setMediaPlaybackRequiresUserGesture(false);
-        s.setLoadWithOverviewMode(true);
-        s.setUseWideViewPort(true);
-        s.setSupportMultipleWindows(false);
-        s.setJavaScriptCanOpenWindowsAutomatically(false);
-        CookieManager.getInstance().setAcceptCookie(true);
-        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
-
-        web.setWebViewClient(new WebViewClient() {
-            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return false; }
-            @Override public void onPageFinished(WebView view, String url) {
-                super.onPageFinished(view, url);
-                // Server 1 is the website's existing default. Hide only the selector inside the APK.
-                String js = "(function(){var st=document.getElementById('zxh-apk-style');if(!st){st=document.createElement('style');st.id='zxh-apk-style';st.textContent='section[aria-label=\\\"Streaming servers\\\"]{display:none!important}';document.head.appendChild(st);}})();";
-                view.evaluateJavascript(js, null);
-            }
-        });
-
-        chrome = new WebChromeClient() {
-            @Override public void onShowCustomView(View view, CustomViewCallback callback) {
-                if (customView != null) { callback.onCustomViewHidden(); return; }
-                customView = view; customCallback = callback;
-                getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-                web.setVisibility(View.GONE);
-                ((FrameLayout) findViewById(android.R.id.content)).addView(view, new FrameLayout.LayoutParams(-1, -1));
-            }
-            @Override public void onHideCustomView() {
-                if (customView == null) return;
-                ((FrameLayout) findViewById(android.R.id.content)).removeView(customView);
-                customView = null;
-                web.setVisibility(View.VISIBLE);
-                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-                if (customCallback != null) customCallback.onCustomViewHidden();
-                customCallback = null;
-            }
-        };
-        web.setWebChromeClient(chrome);
-
-        web.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
-            try {
-                DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
-                request.setMimeType(mimeType);
-                request.addRequestHeader("User-Agent", userAgent);
-                request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "ZXH-CINEBOX/" + android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType));
-                ((DownloadManager)getSystemService(Context.DOWNLOAD_SERVICE)).enqueue(request);
-            } catch (Exception ignored) {}
-        });
-
-        if (state == null) web.loadUrl(HOME);
-        else web.restoreState(state);
-    }
-
-    @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if (web != null) web.saveState(out); }
-    @Override public void onBackPressed() {
-        if (customView != null) { chrome.onHideCustomView(); return; }
-        if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();
-    }
-    @Override protected void onDestroy() { if (web != null) { web.destroy(); web = null; } super.onDestroy(); }
+    @Override public void onCreate(Bundle state){super.onCreate(state);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);home();}
+    private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
+    private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.DEFAULT,bold?Typeface.BOLD:Typeface.NORMAL);return t;}
+    private GradientDrawable bg(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
+    private void shell(String title){root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);setContentView(root);
+      LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(18),dp(14),dp(18),dp(12));
+      TextView logo=text("▶  ZXH CINEBOX",20,INK,true);bar.addView(logo,new LinearLayout.LayoutParams(0,-2,1));TextView back=text(title,13,CORAL,true);bar.addView(back);root.addView(bar);
+      ScrollView scroll=new ScrollView(this);content=new LinearLayout(this);content.setOrientation(1);content.setPadding(dp(16),dp(8),dp(16),dp(28));scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+      nav=new LinearLayout(this);nav.setPadding(dp(12),dp(10),dp(12),dp(10));nav.setBackgroundColor(WHITE);String[] tabs={"Home","Movies","Series","Search"};for(String tab:tabs){TextView b=text(tab,13,INK,true);b.setGravity(Gravity.CENTER);b.setPadding(dp(8),dp(8),dp(8),dp(8));nav.addView(b,new LinearLayout.LayoutParams(0,-2,1));b.setOnClickListener(v->{if(tab.equals("Search"))showSearch();else if(tab.equals("Movies"))loadCollection("hollywood","movie");else if(tab.equals("Series"))loadCollection("trending","tv");else home();});}root.addView(nav);}
+    private void heading(String s){TextView t=text(s,19,INK,true);t.setPadding(0,dp(18),0,dp(10));content.addView(t);}
+    private void home(){shell("");TextView hero=text("Discover your next favourite",24,INK,true);hero.setPadding(dp(18),dp(22),dp(18),dp(20));hero.setBackground(bg(WHITE,22));content.addView(hero);showSearchField();loadCollection("trending","all");loadCollection("hollywood","movie");loadCollection("bollywood","all");}
+    private void showSearchField(){search=new EditText(this);search.setSingleLine(true);search.setHint("Search movies & series");search.setTextSize(15);search.setPadding(dp(16),0,dp(16),0);search.setBackground(bg(WHITE,16));content.addView(search,new LinearLayout.LayoutParams(-1,dp(50)));search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);search.setOnEditorActionListener((v,a,e)->{if(a==EditorInfo.IME_ACTION_SEARCH){search(search.getText().toString());return true;}return false;});}
+    private void showSearch(){shell("SEARCH");heading("Find a title");showSearchField();}
+    private void loadCollection(String slug,String type){request("collection/"+slug+"?page=1",data->{JSONArray arr=data.optJSONArray("results");if(arr==null)return;runOnUiThread(()->{heading(slug.equals("trending")?"Trending Now":slug.equals("hollywood")?"Hollywood":"Bollywood & Hindi");addCards(arr,type);});});}
+    private void search(String q){if(q.trim().isEmpty())return;content.removeAllViews();heading("Search results");request("search/multi?query="+Uri.encode(q)+"&include_adult=false",data->{JSONArray a=data.optJSONArray("results");if(a!=null)runOnUiThread(()->addCards(a,"all"));});}
+    private void addCards(JSONArray arr,String filter){LinearLayout row=new LinearLayout(this);row.setOrientation(0);row.setPadding(0,0,0,dp(6));for(int i=0;i<arr.length();i++){JSONObject o=arr.optJSONObject(i);if(o==null)continue;String type=o.optString("media_type",filter.equals("all")?"movie":filter);if(!type.equals("movie")&&!type.equals("tv"))continue;if(filter.equals("movie")&&!type.equals("movie"))continue;
+      LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(5),dp(5),dp(5),dp(8));card.setBackground(bg(WHITE,14));LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(142),dp(245));cp.setMargins(0,0,dp(10),0);row.addView(card,cp);
+      ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(poster,new LinearLayout.LayoutParams(-1,dp(174)));String path=o.optString("poster_path","");if(!path.equals("null")&&!path.isEmpty())loadImage(IMG+path,poster);
+      String name=o.optString("title",o.optString("name","Untitled"));TextView label=text(name,13,INK,true);label.setMaxLines(2);label.setPadding(dp(5),dp(8),dp(4),0);card.addView(label);TextView rating=text("★ "+String.format(Locale.US,"%.1f",o.optDouble("vote_average",0)),11,MUTED,false);rating.setPadding(dp(5),dp(4),0,0);card.addView(rating);
+      card.setOnClickListener(v->details(o.optInt("id"),type));}
+      content.addView(row);}
+    private void details(int id,String type){currentType=type;shell("DETAILS");content.removeAllViews();heading("Loading title…");request(type+"/"+id+"?append_to_response=videos%2Ccredits%2Csimilar",d->{current=d;runOnUiThread(()->renderDetails(d));});}
+    private void renderDetails(JSONObject d){content.removeAllViews();String title=d.optString("title",d.optString("name","Title"));String poster=d.optString("poster_path","");if(!poster.isEmpty()&&!poster.equals("null")){ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.CENTER_CROP);content.addView(image,new LinearLayout.LayoutParams(-1,dp(230)));loadImage("https://image.tmdb.org/t/p/w780"+poster,image);}
+      heading(title);TextView overview=text(d.optString("overview","No synopsis available."),14,MUTED,false);content.addView(overview);TextView play=text("CHOOSE SERVER",15,CORAL,true);play.setPadding(0,dp(22),0,dp(8));content.addView(play);
+      for(int i=0;i<providers.length;i++){final int ix=i;TextView server=text("SERVER "+(i+1)+"   ·   "+providers[i],14,INK,true);server.setPadding(dp(15),dp(14),dp(15),dp(14));server.setBackground(bg(WHITE,14));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(4),0,dp(4));content.addView(server,p);server.setOnClickListener(v->openProvider(ix));}
+      if(currentType.equals("tv"))loadSeasons(d);}
+    private void loadSeasons(JSONObject d){heading("Season & Episodes");JSONArray seasons=d.optJSONArray("seasons");if(seasons==null)return;Spinner spinner=new Spinner(this);ArrayList<String> names=new ArrayList<>();ArrayList<Integer> nums=new ArrayList<>();for(int i=0;i<seasons.length();i++){JSONObject s=seasons.optJSONObject(i);if(s==null)continue;int n=s.optInt("season_number");if(n<0)continue;nums.add(n);names.add(s.optString("name","Season "+n));}ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names);spinner.setAdapter(adapter);content.addView(spinner);spinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> p){}public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){if(pos<nums.size()){season=nums.get(pos);loadEpisodes(d.optInt("id"),season);}}});}
+    private void loadEpisodes(int id,int sn){request("tv/"+id+"/season/"+sn,data->{JSONArray eps=data.optJSONArray("episodes");if(eps!=null)runOnUiThread(()->{heading("Episodes");for(int i=0;i<eps.length();i++){JSONObject ep=eps.optJSONObject(i);if(ep==null)continue;int n=ep.optInt("episode_number");TextView b=text("EP "+n+"  ·  "+ep.optString("name","Episode"),13,INK,true);b.setPadding(dp(14),dp(13),dp(14),dp(13));b.setBackground(bg(WHITE,12));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(3),0,dp(3));content.addView(b,p);b.setOnClickListener(v->{episode=n;Toast.makeText(this,"Episode "+n+" selected",Toast.LENGTH_SHORT).show();});}});});}
+    private void openProvider(int index){if(current==null)return;int id=current.optInt("id");String path=currentType.equals("movie")?"movie/"+id:"tv/"+id+"/"+season+"/"+episode;String u;
+      switch(index){case 0:u="https://vidly.pro/"+path;break;case 1:u="https://player.vidzee.wtf/embed/"+path;break;case 2:u="https://vidrock.net/embed/"+path;break;case 3:u="https://vidnest.fun/"+path;break;case 4:u="https://cinesrc.st/embed/"+path;break;case 5:u="https://anyplay.stream/embed/"+(currentType.equals("movie")?"movie/68ca4cf7203ee8afe6ee44cf/"+id:"tv/68ca4cf7203ee8afe6ee44cf/"+id+"/"+season+"/"+episode);break;case 6:u="https://multiembed.mov/?video_id="+id+"&tmdb=1"+(currentType.equals("tv")?"&s="+season+"&e="+episode:"");break;case 7:u="https://vidsrcme.su/embed/"+path;break;case 8:u="https://autoembed.co/"+(currentType.equals("movie")?"movie/tmdb/"+id:"tv/tmdb/"+id+"-"+season+"-"+episode);break;case 9:u="https://www.2embed.cc/"+(currentType.equals("movie")?"embed/"+id:"embedtv/"+id+"&s="+season+"&e="+episode);break;case 10:u="https://vidbolt.pro/"+path;break;case 11:u="https://anyembed.xyz/embed/tmdb-"+(currentType.equals("movie")?"movie-"+id:"tv-"+id+"-"+season+"-"+episode);break;default:u="https://vidlink.pro/"+path;}
+      try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(u)));}catch(Exception e){Toast.makeText(this,"No browser available",Toast.LENGTH_SHORT).show();}}
+    private void request(String path,java.util.function.Consumer<JSONObject> ok){worker.execute(()->{Request r=new Request.Builder().url(API+path.replace(" ","%20")).get().build();try(Response response=http.newCall(r).execute()){if(!response.isSuccessful())throw new Exception("HTTP "+response.code());JSONObject data=new JSONObject(response.body().string());ok.accept(data);}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Connection error: "+e.getMessage(),Toast.LENGTH_LONG).show());}});}
+    private void loadImage(String url,ImageView view){worker.execute(()->{try{Request r=new Request.Builder().url(url).build();try(Response res=http.newCall(r).execute()){if(!res.isSuccessful())return;byte[] b=res.body().bytes();android.graphics.Bitmap bm=android.graphics.BitmapFactory.decodeByteArray(b,0,b.length);runOnUiThread(()->view.setImageBitmap(bm));}}catch(Exception ignored){}});}
+    @Override public void onBackPressed(){home();}
+    @Override protected void onDestroy(){worker.shutdownNow();super.onDestroy();}
 }
