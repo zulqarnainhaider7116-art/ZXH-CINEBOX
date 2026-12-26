@@ -1,7 +1,5 @@
 name: ZXH CINEBOX Native Android APK
 on:
-  push:
-    branches: [android/cinebox-apk]
   workflow_dispatch:
 permissions:
   contents: read
