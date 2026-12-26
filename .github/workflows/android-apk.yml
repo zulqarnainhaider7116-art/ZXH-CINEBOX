@@ -1,10 +1,16 @@
-name: ZXH CINEBOX Native Android APK
+name: ZXH CINEBOX Native Android Verification
 on:
   workflow_dispatch:
+    inputs:
+      build_apk:
+        description: "Build the release APK only after verification passes"
+        required: true
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,9 +24,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Compile, lint and run unit tests (no APK)
+        run: gradle lint test
       - name: Build obfuscated release APK
+        if: inputs.build_apk == true
         run: gradle assembleRelease
-      - uses: actions/upload-artifact@v4
+      - name: Upload release APK
+        if: inputs.build_apk == true
+        uses: actions/upload-artifact@v4
         with:
           name: ZXH-CINEBOX-NATIVE-RELEASE
           path: app/build/outputs/apk/release/app-release-unsigned.apk
