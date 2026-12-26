@@ -24,8 +24,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Compile, lint and run unit tests (no APK)
-        run: gradle lint test
+      - name: Compile, lint, run unit tests and validate release R8 (no APK)
+        run: gradle lint test minifyReleaseWithR8
       - name: Build obfuscated release APK
         if: inputs.build_apk == true
         run: gradle assembleRelease
