@@ -17,7 +17,7 @@ import java.util.concurrent.*;
 import okhttp3.*;
 
 public class MainActivity extends Activity {
-    private static final String API = "https://zxh-cinebox-zxh-official-s-projects.vercel.app/api/tmdb/";
+    private static final String API = "https://zxh-official-cinebox.pages.dev/api/tmdb/";
     private static final String IMG = "https://image.tmdb.org/t/p/w342";
     private static final int BG=0xFFEEF2F7, INK=0xFF26364D, MUTED=0xFF718096, CORAL=0xFFE47259, WHITE=Color.WHITE;
     private final OkHttpClient http=new OkHttpClient.Builder().callTimeout(20,TimeUnit.SECONDS).build();
