@@ -18,7 +18,7 @@ import okhttp3.*;
 
 public class MainActivity extends Activity {
     private static final String API = "https://zxh-cinebox-zxh-official-s-projects.vercel.app/api/tmdb/";
-    private static final String IMG = "https://image.tmdb.org/t/p/w500";
+    private static final String IMG = "https://image.tmdb.org/t/p/w342";
     private static final int BG=0xFFEEF2F7, INK=0xFF26364D, MUTED=0xFF718096, CORAL=0xFFE47259, WHITE=Color.WHITE;
     private final OkHttpClient http=new OkHttpClient.Builder().callTimeout(20,TimeUnit.SECONDS).build();
     private final ExecutorService worker=Executors.newFixedThreadPool(3);
@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
       ImageView poster=new ImageView(this);poster.setScaleType(ImageView.ScaleType.CENTER_CROP);card.addView(poster,new LinearLayout.LayoutParams(-1,dp(174)));String path=o.optString("poster_path","");if(!path.equals("null")&&!path.isEmpty())loadImage(IMG+path,poster);
       String name=o.optString("title",o.optString("name","Untitled"));TextView label=text(name,13,INK,true);label.setMaxLines(2);label.setPadding(dp(5),dp(8),dp(4),0);card.addView(label);TextView rating=text("★ "+String.format(Locale.US,"%.1f",o.optDouble("vote_average",0)),11,MUTED,false);rating.setPadding(dp(5),dp(4),0,0);card.addView(rating);
       card.setOnClickListener(v->details(o.optInt("id"),type));}
-      content.addView(row);}
+      HorizontalScrollView horizontal=new HorizontalScrollView(this);horizontal.setHorizontalScrollBarEnabled(false);horizontal.addView(row);content.addView(horizontal,new LinearLayout.LayoutParams(-1,-2));}
     private void details(int id,String type){currentType=type;shell("DETAILS");content.removeAllViews();heading("Loading title…");request(type+"/"+id+"?append_to_response=videos%2Ccredits%2Csimilar",d->{current=d;runOnUiThread(()->renderDetails(d));});}
     private void renderDetails(JSONObject d){content.removeAllViews();String title=d.optString("title",d.optString("name","Title"));String poster=d.optString("poster_path","");if(!poster.isEmpty()&&!poster.equals("null")){ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.CENTER_CROP);content.addView(image,new LinearLayout.LayoutParams(-1,dp(230)));loadImage("https://image.tmdb.org/t/p/w780"+poster,image);}
       heading(title);TextView overview=text(d.optString("overview","No synopsis available."),14,MUTED,false);content.addView(overview);TextView play=text("CHOOSE SERVER",15,CORAL,true);play.setPadding(0,dp(22),0,dp(8));content.addView(play);
@@ -106,7 +106,7 @@ public class MainActivity extends Activity {
         }).show();
     }
     private void request(String path,java.util.function.Consumer<JSONObject> ok){worker.execute(()->{Request r=new Request.Builder().url(API+path.replace(" ","%20")).get().build();try(Response response=http.newCall(r).execute()){if(!response.isSuccessful())throw new Exception("HTTP "+response.code());JSONObject data=new JSONObject(response.body().string());ok.accept(data);}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Connection error: "+e.getMessage(),Toast.LENGTH_LONG).show());}});}
-    private void loadImage(String url,ImageView view){worker.execute(()->{try{Request r=new Request.Builder().url(url).build();try(Response res=http.newCall(r).execute()){if(!res.isSuccessful())return;byte[] b=res.body().bytes();android.graphics.Bitmap bm=android.graphics.BitmapFactory.decodeByteArray(b,0,b.length);runOnUiThread(()->view.setImageBitmap(bm));}}catch(Exception ignored){}});}
+    private void loadImage(String url,ImageView view){worker.execute(()->{try{Request r=new Request.Builder().url(url).build();try(Response res=http.newCall(r).execute()){if(!res.isSuccessful())return;byte[] b=res.body().bytes();android.graphics.BitmapFactory.Options opts=new android.graphics.BitmapFactory.Options();opts.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeByteArray(b,0,b.length,opts);opts.inJustDecodeBounds=false;opts.inSampleSize=2;android.graphics.Bitmap bm=android.graphics.BitmapFactory.decodeByteArray(b,0,b.length,opts);if(bm!=null)runOnUiThread(()->view.setImageBitmap(bm));}}catch(Exception ignored){}});}
     @Override public void onBackPressed(){home();}
     @Override protected void onDestroy(){worker.shutdownNow();super.onDestroy();}
 }
