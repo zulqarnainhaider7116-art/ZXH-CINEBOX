@@ -20,6 +20,7 @@ import android.widget.FrameLayout;
 public class MainActivity extends Activity {
     private static final String HOME = "https://zxh-cinebox-zxh-official-s-projects.vercel.app";
     private WebView web;
+    private WebChromeClient chrome;
     private View customView;
     private WebChromeClient.CustomViewCallback customCallback;
 
@@ -46,21 +47,16 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
         web.setWebViewClient(new WebViewClient() {
-            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                String host = request.getUrl().getHost();
-                if (host != null && (host.equals("zxh-cinebox-zxh-official-s-projects.vercel.app") || host.endsWith(".vercel.app") || host.equals("image.tmdb.org") || host.endsWith("vidlink.pro") || host.endsWith("youtube.com") || host.endsWith("youtu.be"))) return false;
-                return false;
-            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) { return false; }
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                // The website already initializes Server 1 as selected. Keep its server controls
-                // out of the APK UI without changing the hosted website.
-                String js = "(function(){var css='section[aria-label=\\\"Streaming servers\\\"]{display:none!important}';var st=document.getElementById('zxh-apk-style');if(!st){st=document.createElement('style');st.id='zxh-apk-style';st.textContent=css;document.head.appendChild(st);}})();";
+                // Server 1 is the website's existing default. Hide only the selector inside the APK.
+                String js = "(function(){var st=document.getElementById('zxh-apk-style');if(!st){st=document.createElement('style');st.id='zxh-apk-style';st.textContent='section[aria-label=\\\"Streaming servers\\\"]{display:none!important}';document.head.appendChild(st);}})();";
                 view.evaluateJavascript(js, null);
             }
         });
 
-        web.setWebChromeClient(new WebChromeClient() {
+        chrome = new WebChromeClient() {
             @Override public void onShowCustomView(View view, CustomViewCallback callback) {
                 if (customView != null) { callback.onCustomViewHidden(); return; }
                 customView = view; customCallback = callback;
@@ -77,7 +73,8 @@ public class MainActivity extends Activity {
                 if (customCallback != null) customCallback.onCustomViewHidden();
                 customCallback = null;
             }
-        });
+        };
+        web.setWebChromeClient(chrome);
 
         web.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
             try {
@@ -96,7 +93,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if (web != null) web.saveState(out); }
     @Override public void onBackPressed() {
-        if (customView != null) { web.getWebChromeClient().onHideCustomView(); return; }
+        if (customView != null) { chrome.onHideCustomView(); return; }
         if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();
     }
     @Override protected void onDestroy() { if (web != null) { web.destroy(); web = null; } super.onDestroy(); }
