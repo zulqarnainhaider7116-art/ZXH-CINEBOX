@@ -23,6 +23,7 @@ export default function PlayerScreen({item,type,video,seasonData,viewTrailer=fal
  const [landscape,setLandscape]=useState(false);
  const [showInfo,setShowInfo]=useState(false);
  const saved=has(item.id);
+ useEffect(()=>{window.scrollTo({top:0,left:0,behavior:"instant"});const frame=requestAnimationFrame(()=>window.scrollTo({top:0,left:0,behavior:"instant"}));return()=>cancelAnimationFrame(frame);},[]);
  const customSources=AUTHORIZED_CUSTOM_SOURCES.filter(source=>source.tmdbId===item.id&&source.mediaType===type);
  const media:Media={...item,media_type:type};
  const selectedServer=STREAM_SERVERS.find(server=>server.id===selectedServerId)??STREAM_SERVERS[0];
