@@ -1,4 +1,4 @@
-name: ZXH CINEBOX Android APK
+name: ZXH CINEBOX Native Android APK
 on:
   push:
     branches: [android/cinebox-apk]
@@ -20,10 +20,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build APK
-        run: gradle assembleDebug
+      - name: Build obfuscated release APK
+        run: gradle assembleRelease
       - uses: actions/upload-artifact@v4
         with:
-          name: ZXH-CINEBOX-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: ZXH-CINEBOX-NATIVE-RELEASE
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
