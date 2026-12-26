@@ -5,7 +5,9 @@
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:usesCleartextTraffic="false"
-        android:label="ZXH CINEBOX"
+        android:label="@string/app_name"
+        android:icon="@drawable/zxh_cinebox_icon"
+        android:roundIcon="@drawable/zxh_cinebox_icon"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:supportsRtl="true">
         <activity android:name=".NativePlayerActivity" android:exported="false" />
