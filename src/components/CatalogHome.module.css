@@ -8,7 +8,7 @@
 .filters button{flex:0 0 auto;padding:9px 16px;border:0;border-radius:999px;background:linear-gradient(145deg,#fff,#eef2f8);box-shadow:5px 5px 12px #d0d8e3,-5px -5px 12px #fff;color:var(--muted);font-size:12px;font-weight:800;transition:transform .2s}
 .filters button:hover{transform:translateY(-2px);color:var(--ink)}
 .filters .active{background:linear-gradient(145deg,#4A5D8C,#324269);color:#fff;box-shadow:6px 8px 16px rgba(50,66,105,.25),-4px -4px 10px #fff}
-.row{display:flex;gap:18px;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:8px 4px 18px;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x}
+.row{display:flex;gap:18px;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:8px 4px 18px;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
 .row::-webkit-scrollbar{display:none}
 .row>a{flex:0 0 160px;width:160px;min-width:0}
 .empty{padding:30px;border-radius:26px;background:linear-gradient(145deg,#fff,#f0f4f9);box-shadow:7px 7px 18px #d0d8e3,-7px -7px 18px #fff;text-align:center;color:var(--muted)}
